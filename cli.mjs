@@ -24,7 +24,7 @@ function readLocalBytes(name, path) {
   }
 }
 
-function parseJson(bytes, path) {
+function parseJson(bytes, path, { exactIntegers = false } = {}) {
   let text;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -33,8 +33,16 @@ function parseJson(bytes, path) {
   }
   let data;
   try {
-    data = JSON.parse(text);
-  } catch {
+    // A captured exit code or revision must not round to a different integer during decoding.
+    const integerLiteral = (_key, value, context) => {
+      if (typeof value === 'number' && (!Number.isSafeInteger(value) || context?.source !== String(value))) {
+        reject('INVALID_INTEGER_LITERAL', path);
+      }
+      return value;
+    };
+    data = JSON.parse(text, exactIntegers ? integerLiteral : undefined);
+  } catch (error) {
+    if (error instanceof InputError) throw error;
     reject('INVALID_JSON', path);
   }
   checkObjectKeys(text, path);

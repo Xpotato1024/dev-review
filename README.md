@@ -55,3 +55,15 @@ node --test tests/review-loop.test.mjs tests/queue.test.mjs
 ```
 
 試行とレビューの固定、再試行の停止、独立項目の選び方は [ローカルレビュー判定の ADR](docs/adr/0001-local-review-loop.md) に記載する。
+
+## 保存した終了イベントを再生する
+
+`node replay-cli.mjs ENVELOPE EVENTS SNAPSHOT PLAN EVIDENCE|- REVIEW|-` は、監督者の実行記録と保存済みの `codex exec --json` 形式の JSONL を照合する。スナップショットと計画は必須。試験証拠と独立レビューの未受領欄には `-` を渡す。
+
+```text
+node replay-cli.mjs fixtures/codex-exit/envelope.json fixtures/codex-exit/events.jsonl fixtures/codex-exit/snapshot.json fixtures/review-loop/plan.json - -
+```
+
+同梱例では架空の試行が `turn.completed` で終わり、監督者の観測した終了コードは 0。出力には終了証跡 `exit_evidence` が入り、試験証拠は未受領なので外側ループの `decision.status` は `verify`、再生 CLI の終了値は 1 となる。終了値 0 は `review_ready`、2 は入力拒否。拒否時は終了証跡も提案も返さない。
+
+全体の回帰は `node --test tests/*.test.mjs` と `node tests/independent.mjs .` で実行できる。対応するログ形式と信頼の前提は [終了再生の ADR](docs/adr/0002-codex-exit-replay.md) に記載する。
