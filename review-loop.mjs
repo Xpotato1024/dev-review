@@ -1,0 +1,179 @@
+import { createHash } from 'node:crypto';
+import {
+  assess, fields, hash, identifier, line, oneOf, parseJson, positive, reject,
+  utc, validateEvidence, validatePlan,
+} from './cli.mjs';
+import { nextEligible } from './queue.mjs';
+
+const maxAttempts = 3;
+const localHolds = ['policy_denied', 'environment_blocked', 'manual'];
+
+function digest(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function pinned(bytes, expected, path) {
+  if (!(bytes instanceof Uint8Array) || expected === null || digest(bytes) !== expected) {
+    reject('ARTIFACT_PIN_MISMATCH', path);
+  }
+  return parseJson(bytes, path);
+}
+
+function checkPresence(bytes, expected, path) {
+  if ((bytes === null) !== (expected === null)) reject('ARTIFACT_PRESENCE_MISMATCH', path);
+}
+
+function validateSnapshot(s) {
+  fields(s, 'snapshot', 'schema_version repo item candidate_sha plan_sha256 attempt started_at as_of implementer reviewer evidence_sha256 review_sha256 trials event gate history items');
+  if (s.schema_version !== 1) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+  if (typeof s.repo !== 'string' || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(s.repo)) {
+    reject('INVALID_REPO', 'snapshot.repo');
+  }
+  identifier(s.item, 'snapshot.item');
+  hash(s.candidate_sha, 'snapshot.candidate_sha', 40);
+  hash(s.plan_sha256, 'snapshot.plan_sha256', 64);
+  for (const key of ['evidence_sha256', 'review_sha256']) {
+    if (s[key] !== null) hash(s[key], 'snapshot.' + key, 64);
+  }
+  if (s.review_sha256 !== null && s.evidence_sha256 === null) reject('REVIEW_WITHOUT_EVIDENCE', 'snapshot.review_sha256');
+  positive(s.attempt, 'snapshot.attempt');
+  utc(s.started_at, 'snapshot.started_at');
+  utc(s.as_of, 'snapshot.as_of');
+  if (s.started_at > s.as_of) reject('INVALID_ATTEMPT_WINDOW', 'snapshot.as_of');
+  identifier(s.implementer, 'snapshot.implementer');
+  identifier(s.reviewer, 'snapshot.reviewer');
+  if (s.implementer.normalize('NFKC').toLowerCase() === s.reviewer.normalize('NFKC').toLowerCase()) {
+    reject('SELF_REVIEW', 'snapshot.reviewer');
+  }
+  fields(s.event, 'snapshot.event', 'kind id');
+  oneOf(s.event.kind, 'snapshot.event.kind', ['codex_exit', 'refresh']);
+  identifier(s.event.id, 'snapshot.event.id');
+  oneOf(s.gate, 'snapshot.gate', ['open', 'awaiting_confirmation', ...localHolds, 'stop_all']);
+}
+
+function validateAttempt(s, plan) {
+  if (plan.id !== s.item || plan.candidate.sha !== s.candidate_sha) reject('PLAN_TARGET_MISMATCH', 'plan');
+  if (plan.frozen_at > s.started_at) reject('ATTEMPT_BEFORE_FREEZE', 'snapshot.started_at');
+  const checks = new Set(plan.required_test_ids);
+  fields(s.trials, 'snapshot.trials', checks);
+  const trialIds = new Set();
+  for (const id of checks) {
+    const trial = s.trials[id];
+    identifier(trial, 'snapshot.trials.' + id);
+    if (trialIds.has(trial)) reject('DUPLICATE_TRIAL', 'snapshot.trials.' + id);
+    trialIds.add(trial);
+  }
+  if (!Array.isArray(s.history) || s.history.length !== s.attempt - 1) reject('INCOMPLETE_HISTORY', 'snapshot.history');
+  const previous = new Set();
+  let repeated = false;
+  for (const [i, entry] of s.history.entries()) {
+    const path = 'snapshot.history[' + i + ']';
+    fields(entry, path, 'attempt failed_test_ids');
+    if (entry.attempt !== i + 1) reject('NONCONSECUTIVE_ATTEMPT', path + '.attempt');
+    const ids = entry.failed_test_ids;
+    if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+        ids.some(id => !checks.has(id))) reject('INVALID_FAILURE_IDS', path + '.failed_test_ids');
+    for (const id of ids) {
+      if (previous.has(id)) repeated = true;
+      previous.add(id);
+    }
+  }
+  return { previous, repeated };
+}
+
+function validateTrials(s, plan, evidence) {
+  const outcomes = validateEvidence(plan, s.plan_sha256, evidence);
+  for (const [id, row] of outcomes) {
+    if (row.attempt !== s.attempt || row.trial_id !== s.trials[id]) reject('TRIAL_MISMATCH', 'evidence.results.' + id);
+    if (row.observed_at < s.started_at || row.observed_at > s.as_of) {
+      reject('OBSERVATION_OUTSIDE_ATTEMPT', 'evidence.results.' + id);
+    }
+  }
+  return assess(plan, outcomes);
+}
+
+function validateReview(r, s, checks) {
+  fields(r, 'review', 'schema_version repo item candidate_sha plan_sha256 attempt evidence_sha256 reviewer reviewed_at outcome findings');
+  for (const key of ['schema_version', 'repo', 'item', 'candidate_sha', 'plan_sha256', 'attempt', 'evidence_sha256', 'reviewer']) {
+    if (r[key] !== s[key]) reject('REVIEW_BINDING_MISMATCH', 'review.' + key);
+  }
+  utc(r.reviewed_at, 'review.reviewed_at');
+  if (r.reviewed_at < s.started_at || r.reviewed_at > s.as_of ||
+      checks.some(c => c.result && c.result.observed_at > r.reviewed_at)) reject('INVALID_REVIEW_TIME', 'review.reviewed_at');
+  oneOf(r.outcome, 'review.outcome', ['accept', 'changes', ...localHolds]);
+  if (!Array.isArray(r.findings) || (r.outcome === 'changes') !== (r.findings.length > 0)) {
+    reject('INCONSISTENT_FINDINGS', 'review.findings');
+  }
+  const planned = new Set(checks.map(c => c.test_id));
+  const findings = new Map();
+  for (const [i, f] of r.findings.entries()) {
+    const path = 'review.findings[' + i + ']';
+    fields(f, path, 'test_id reproduction observed acceptance');
+    if (!planned.has(f.test_id) || findings.has(f.test_id)) reject('INVALID_FINDING_ID', path + '.test_id');
+    if (!Array.isArray(f.reproduction) || !f.reproduction.length) reject('MISSING_REPRODUCTION', path + '.reproduction');
+    f.reproduction.forEach((step, j) => line(step, path + '.reproduction[' + j + ']'));
+    line(f.observed, path + '.observed');
+    line(f.acceptance, path + '.acceptance');
+    findings.set(f.test_id, f);
+  }
+  if (r.outcome === 'accept' || r.outcome === 'changes') {
+    if (checks.some(c => c.reasons.includes('fail') && !findings.has(c.test_id))) {
+      reject('UNACCOUNTED_TEST_FAILURE', 'review');
+    }
+  }
+  return checks.filter(c => findings.has(c.test_id)).map(c => findings.get(c.test_id));
+}
+
+// All inputs are caller-supplied bytes. The snapshot is the supervisor's trust boundary.
+export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null) {
+  const s = parseJson(snapshotBytes, 'snapshot');
+  validateSnapshot(s);
+  const alternative = nextEligible(s.items, s.item);
+  function result(status, reason, action, item, feedback = []) {
+    let proposal = null;
+    if (item !== null) {
+      const key = [1, s.repo, s.item, s.candidate_sha, s.plan_sha256, s.attempt, s.started_at,
+        Object.keys(s.trials).sort().map(id => [id, s.trials[id]]),
+        s.implementer, s.reviewer, s.evidence_sha256, s.review_sha256, status, reason, action, item];
+      proposal = { id: digest(JSON.stringify(key)), action, item };
+    }
+    return { status, reason, proposal, feedback };
+  }
+  const hold = reason => result('blocked', reason, 'consider_item', alternative);
+  if (s.gate === 'stop_all') return result('blocked', 'stop_all', null, null);
+
+  const plan = pinned(planBytes, s.plan_sha256, 'plan');
+  validatePlan(plan);
+  const history = validateAttempt(s, plan);
+  checkPresence(evidenceBytes, s.evidence_sha256, 'evidence');
+  checkPresence(reviewBytes, s.review_sha256, 'review');
+  let checks = null;
+  if (evidenceBytes !== null) {
+    checks = validateTrials(s, plan, pinned(evidenceBytes, s.evidence_sha256, 'evidence'));
+  }
+  let review = null;
+  let feedback = [];
+  if (reviewBytes !== null) {
+    if (checks === null) reject('REVIEW_WITHOUT_EVIDENCE', 'review');
+    review = pinned(reviewBytes, s.review_sha256, 'review');
+    feedback = validateReview(review, s, checks);
+  }
+  if (s.gate !== 'open') return hold(s.gate);
+  const current = s.items.find(item => item.id === s.item);
+  const approved = new Set(s.items.filter(item => item.state === 'approved').map(item => item.id));
+  if (current.depends_on.some(id => !approved.has(id))) return hold('unapproved_dependency');
+  if (s.attempt > maxAttempts) return hold('attempt_limit');
+  if (history.repeated) return hold('repeated_failure');
+  if (review && localHolds.includes(review.outcome)) return hold(review.outcome);
+  const failed = checks?.filter(c => c.reasons.length === 1 && c.reasons[0] === 'fail')
+    .map(c => c.test_id) ?? [];
+  const issues = [...failed, ...feedback.map(f => f.test_id)];
+  if (issues.some(id => history.previous.has(id))) return hold('repeated_failure');
+  if (issues.length && s.attempt === maxAttempts) return hold('attempt_limit');
+  if (!checks || checks.some(c => c.reasons.some(reason => reason !== 'fail'))) {
+    return result('verify', 'incomplete_evidence', 'verify', s.item);
+  }
+  if (!review) return result('verify', 'independent_review_required', 'obtain_review', s.item);
+  if (review.outcome === 'accept') return result('review_ready', 'awaiting_decision', 'consider_item', alternative);
+  return result('request_changes', 'reproduced_finding', 'revise', s.item, feedback);
+}

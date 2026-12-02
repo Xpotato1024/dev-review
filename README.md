@@ -26,8 +26,32 @@ node cli.mjs render-review PLAN EVIDENCE
 
 ## 同梱票とテスト
 
-各 `plan.json` の配置・更新後に、監督側がそのファイルの全バイトから SHA-256（小文字16進数）を再計算し、対応する `evidence.json` の `plan_sha256` に設定する。初期値は `PLACEHOLDER_PLAN_SHA256`。この準備後に `node --test tests/cli.test.mjs` で受入試験を実行できる。テストは OS の一時ディレクトリに票を複製し、終了時に削除する。
+`thermal` と `trial-order` の計画を更新した場合は、監督側がファイルの全バイトから SHA-256（小文字16進数）を再計算し、対応する `evidence.json` の `plan_sha256` に設定する。`node --test tests/cli.test.mjs` で受入試験を実行できる。テストは OS の一時ディレクトリに票を複製し、終了時に削除する。
 
 `thermal` の期待値は `REVIEWING`、提案は継続。合成計算の確認までで、理解度は未測定。`trial-order` の期待値は `HOLD`。`matched-workflow` には実操作（`observed`）が必要で、提出行は合成試験（`synthetic`）かつ未確認（`unverified`）。既存の CSV 出力に対する作業上の優位は未判定。
 
 両票の時刻と保存・公開状態は合成 fixture の値。数字だけの入力・成果物ハッシュは添付ファイルのない参照例で、CLI が確認するのは形式まで。計画ファイルのみバイト列から SHA-256 を照合する。
+
+## ローカルレビューの外側ループ
+
+Codex の終了通知を受けても完了にはしない。監督者が固定した対象・試行と独立レビューを照合し、現在の項目の判定と次の操作の提案までを JSON で返す。実運用のイベント受信や dispatch は未接続。
+
+`node loop-cli.mjs SNAPSHOT PLAN EVIDENCE|- REVIEW|-` は4引数を取る。証拠またはレビューをまだ受け取っていない場合は、対応する引数に `-` を指定する。スナップショットの未受領欄は `null` にする。
+
+| 判定 | 意味 | 終了値 |
+| --- | --- | --- |
+| `verify` | 証拠や独立レビューの収集・照合が必要 | 1 |
+| `request_changes` | 対象の試験 ID、再現手順、観測結果、合格条件を添えて差し戻せる | 1 |
+| `review_ready` | 全必須試験と担当の独立レビューが一致し、監督者が判断できる | 0 |
+| `blocked` | 環境・ポリシー・依存・手動判断・再試行停止など。理由と、提案可能なら独立項目を返す | 1 |
+
+外側の CLI は引数、読取り、入力契約のエラーも標準出力に JSON で返す。この場合は `blocked`、提案なし、終了値 2 となる。
+
+同梱の [スナップショット](fixtures/review-loop/snapshot.json)、[計画](fixtures/review-loop/plan.json)、[証拠](fixtures/review-loop/evidence.json)、[独立レビュー](fixtures/review-loop/review.json) は、架空のカウンターの同じ試行を指す。この4ファイルの組で `review_ready` を再現できる。
+
+```text
+node loop-cli.mjs fixtures/review-loop/snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json fixtures/review-loop/review.json
+node --test tests/review-loop.test.mjs tests/queue.test.mjs
+```
+
+試行とレビューの固定、再試行の停止、独立項目の選び方は [ローカルレビュー判定の ADR](docs/adr/0001-local-review-loop.md) に記載する。
