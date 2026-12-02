@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "repo": "example/counter",
+  "item": "counter",
+  "candidate_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "plan_sha256": "5c5cb85291ef9f101454833b145943ebb6cf792bf4f42606d77196744c13f43e",
+  "attempt": 2,
+  "evidence_sha256": "01c91d751a77d25587535d63328293e6491adfbcc801e99a766fee4fe70f7d69",
+  "reviewer": "checker",
+  "reviewed_at": "2026-01-01T09:08:00Z",
+  "outcome": "accept",
+  "findings": []
+}

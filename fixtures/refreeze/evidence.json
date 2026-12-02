@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "counter",
+  "revision": 2,
+  "plan_sha256": "5c5cb85291ef9f101454833b145943ebb6cf792bf4f42606d77196744c13f43e",
+  "submitted_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "results": [
+    {
+      "trial_id": "normalize-2",
+      "attempt": 2,
+      "test_id": "normalize",
+      "observed_at": "2026-01-01T09:07:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "artifact_sha256": "42b06f8208a9b1c292f4e906909b725f9d88b1091030b7b58936f1c6092cee65",
+      "source": "Synthetic second run returned [0,0,3]."
+    },
+    {
+      "trial_id": "keyboard-2",
+      "attempt": 2,
+      "test_id": "keyboard-correction",
+      "observed_at": "2026-01-01T09:07:30Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "artifact_sha256": "3036c0d2fdb96fa9d2294983bc796a72c872df2129321c1b3cb3fef423260494",
+      "source": "Synthetic Enter event returned zero and left the fictional counter field focused."
+    }
+  ],
+  "observed_summary": "Both required checks pass in this invented successor attempt.",
+  "unverified_summary": "No application, browser or device was exercised.",
+  "next_action": "Compare the frozen inputs with the independent review.",
+  "storage": {
+    "status": "not_saved",
+    "remote_sha": null
+  },
+  "preview": {
+    "status": "not_published"
+  },
+  "production": {
+    "status": "not_deployed"
+  }
+}

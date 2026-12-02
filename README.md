@@ -89,3 +89,25 @@ node loop-cli.mjs fixtures/independent-counterexample/snapshot.json fixtures/rev
 期待値は終了値1、`blocked / open_counterexample`。対象の `counter` は確認と再凍結を待ち、`proposal.item` は依存条件を満たした `independent` になる。反例を受理した項目では反例票を最後の引数に固定する。この呼び出しに旧スナップショットを渡すと終了値2で拒否する。保存ログを使う `replay-cli.mjs` でも同じ票を最後の引数に加え、実行記録には版2スナップショットの全バイトを固定する。
 
 版2には解除操作がない。次版の計画・証拠・独立レビューへの引き継ぎと、監督者が保管する入力の境界は [ADR 0004](docs/adr/0004-independent-counterexample.md) に記載する。
+
+## 再凍結した項目を独立再検証する
+
+監督者は旧反例票の全件を確認し、それぞれの再現手順と合格条件を次の凍結計画の必須試験に加える。版3の遷移票で旧スナップショットと後継計画を指定する。後継の全必須試験の新しい合格証拠と、その証拠を確認した指定レビュアーの `accept` が揃うと、対象項目について人が判断できる。
+
+```text
+node refreeze-cli.mjs TRANSITION OLD_SNAPSHOT OLD_PLAN OLD_EVIDENCE OLD_REVIEW|- OLD_COUNTEREXAMPLES NEW_PLAN NEW_EVIDENCE|- NEW_REVIEW|-
+```
+
+9引数はすべて明示する。未受領の証拠・通常レビューには、対応する遷移票または旧スナップショットのピンを `null` とし、引数に `-` を渡す。旧試験証拠と旧反例票は必須。次の合成例は、数値の試験に加え、Enter 後も入力欄にフォーカスが残る条件まで再検証した記録を読む。
+
+```text
+node refreeze-cli.mjs fixtures/refreeze/transition.json fixtures/independent-counterexample/snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json fixtures/review-loop/review.json fixtures/independent-counterexample/counterexamples.json fixtures/refreeze/plan.json fixtures/refreeze/evidence.json fixtures/refreeze/review.json
+```
+
+| 終了値 | 判定と対象項目 |
+| --- | --- |
+| 0 | `review_ready / independently_reverified`、`hold_released: true`。上の合成例の期待値。`verified_transition_sha256` が監督者の現在の遷移票と一致することを確認して採否判断に進む |
+| 1 | `blocked`、`hold_released: false`。未受領・失敗・スキップ・確認待ち・権限停止などで保留継続。全体停止では候補も返さない |
+| 2 | `blocked`、`hold_released: false`、`proposal: null`。入力拒否。固定済みの添付票の欠落や差し替えもここに含む |
+
+同じ旧入力を版2の CLI に渡すと引き続き `open_counterexample` になる。どちらの呼び出しも入力を更新しない。監督者が保管する最新版、解除判定の適用範囲、試験証拠の出所については [ADR 0005](docs/adr/0005-counterexample-refreeze.md) を参照。

@@ -135,15 +135,16 @@ function list(value, path, check) {
   value.forEach((item, i) => check(item, `${path}[${i}]`));
 }
 
-function identity(value, path) {
-  if (value.schema_version !== 1) reject('UNSUPPORTED_SCHEMA', `${path}.schema_version`);
+function identity(value, path, version = 1) {
+  if (value.schema_version !== version) reject('UNSUPPORTED_SCHEMA', `${path}.schema_version`);
   identifier(value.id, `${path}.id`);
   positive(value.revision, `${path}.revision`);
 }
 
-function validatePlan(p) {
-  fields(p, 'plan', 'schema_version id revision state kind owner frozen_at audience job workaround hypothesis counterevidence baseline candidate fixture environment steps primary_metric success_rule guardrails required_test_ids required_test_kinds proposed_decision');
-  identity(p, 'plan');
+function validatePlan(p, { refreeze = false } = {}) {
+  const keys = 'schema_version id revision state kind owner frozen_at audience job workaround hypothesis counterevidence baseline candidate fixture environment steps primary_metric success_rule guardrails required_test_ids required_test_kinds proposed_decision';
+  fields(p, 'plan', refreeze ? keys + ' counterexample_tests' : keys);
+  identity(p, 'plan', refreeze ? 2 : 1);
   oneOf(p.state, 'plan.state', ['frozen', 'draft']);
   if (p.state !== 'frozen') reject('PLAN_NOT_FROZEN', 'plan.state');
   oneOf(p.kind, 'plan.kind', ['product_comparison', 'regression']);
