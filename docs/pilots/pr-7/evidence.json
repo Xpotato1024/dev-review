@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "pr7-shadow",
+  "revision": 1,
+  "plan_sha256": "d3b7e5064c0f87186a90a6445e6f62e1ca22edbc5ecfdd60b31321fc5d485dec",
+  "submitted_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+  "results": [
+    {
+      "trial_id": "pr7-node-suite-1",
+      "attempt": 1,
+      "test_id": "node-suite",
+      "observed_at": "2026-12-02T16:07:33Z",
+      "kind": "observed",
+      "status": "pass",
+      "tested_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+      "artifact_sha256": "49e7fd12d3418ab0c90ab061f11629b6d6b4968105a70a27c4522bdb7985431a",
+      "source": "Fresh local process observation; shared public aggregate receipt, entry node-suite."
+    },
+    {
+      "trial_id": "pr7-independent-suite-1",
+      "attempt": 1,
+      "test_id": "independent-suite",
+      "observed_at": "2026-12-02T16:07:36Z",
+      "kind": "observed",
+      "status": "pass",
+      "tested_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+      "artifact_sha256": "49e7fd12d3418ab0c90ab061f11629b6d6b4968105a70a27c4522bdb7985431a",
+      "source": "Fresh local process observation; shared public aggregate receipt, entry independent-suite."
+    },
+    {
+      "trial_id": "pr7-demo-repeat-1",
+      "attempt": 1,
+      "test_id": "demo-repeat",
+      "observed_at": "2026-12-02T16:07:37Z",
+      "kind": "observed",
+      "status": "pass",
+      "tested_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+      "artifact_sha256": "49e7fd12d3418ab0c90ab061f11629b6d6b4968105a70a27c4522bdb7985431a",
+      "source": "Fresh local process observation; shared public aggregate receipt, entry demo-repeat."
+    }
+  ],
+  "observed_summary": "Node 74/74, independent 33, demo stdout identical: true.",
+  "unverified_summary": "No independent human review or real Codex exit receipt was supplied. This measures the harness on its own PR.",
+  "next_action": "Obtain an independent review of the frozen candidate, aggregates and their provenance.",
+  "storage": {
+    "status": "local_saved",
+    "remote_sha": null
+  },
+  "preview": {
+    "status": "not_published"
+  },
+  "production": {
+    "status": "not_deployed"
+  }
+}
