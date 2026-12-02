@@ -77,3 +77,15 @@ node replay-cli.mjs fixtures/codex-release/envelope.json fixtures/codex-release/
 ```
 
 この合成例は開始イベントを伴わない `file_change` と5項目の `usage` を含む。期待値は終了証跡あり、`verify / incomplete_evidence`、CLI 終了値1。実バイナリとの照合は未実施。受理する型と順序は [タグ別プロファイルの ADR](docs/adr/0003-codex-release-schema.md) に記載する。
+
+## 計画外の独立反例を保留する
+
+監督者が未解決の反例を認めた項目には、版2のスナップショットと、そこで SHA-256 を固定した反例票を使う。次の合成例は、計画済みの数値試験と通常のレビューが通っていても、キーボード操作でフォーカスが失われるという別の観測が残る場合を示す。
+
+```text
+node loop-cli.mjs fixtures/independent-counterexample/snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json fixtures/review-loop/review.json fixtures/independent-counterexample/counterexamples.json
+```
+
+期待値は終了値1、`blocked / open_counterexample`。対象の `counter` は確認と再凍結を待ち、`proposal.item` は依存条件を満たした `independent` になる。反例を受理した項目では反例票を最後の引数に固定する。この呼び出しに旧スナップショットを渡すと終了値2で拒否する。保存ログを使う `replay-cli.mjs` でも同じ票を最後の引数に加え、実行記録には版2スナップショットの全バイトを固定する。
+
+版2には解除操作がない。次版の計画・証拠・独立レビューへの引き継ぎと、監督者が保管する入力の境界は [ADR 0004](docs/adr/0004-independent-counterexample.md) に記載する。

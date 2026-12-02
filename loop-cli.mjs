@@ -3,10 +3,11 @@ import { decide } from './review-loop.mjs';
 
 try {
   const paths = process.argv.slice(2);
-  if (paths.length !== 4) reject('ARGUMENT_COUNT', 'arguments');
+  if (paths.length !== 4 && paths.length !== 5) reject('ARGUMENT_COUNT', 'arguments');
   const optional = (name, path) => name === '-' ? null : readLocalBytes(name, path);
   const result = decide(readLocalBytes(paths[0], 'snapshot'), readLocalBytes(paths[1], 'plan'),
-    optional(paths[2], 'evidence'), optional(paths[3], 'review'));
+    optional(paths[2], 'evidence'), optional(paths[3], 'review'),
+    { counterexampleBytes: paths.length === 5 ? readLocalBytes(paths[4], 'counterexamples') : undefined });
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exitCode = result.status === 'review_ready' ? 0 : 1;
 } catch (error) {

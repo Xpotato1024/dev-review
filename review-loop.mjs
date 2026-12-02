@@ -24,8 +24,13 @@ function checkPresence(bytes, expected, path) {
 }
 
 function validateSnapshot(s) {
-  fields(s, 'snapshot', 'schema_version repo item candidate_sha plan_sha256 attempt started_at as_of implementer reviewer evidence_sha256 review_sha256 trials event gate history items');
-  if (s.schema_version !== 1) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+  const common = 'schema_version repo item candidate_sha plan_sha256 attempt started_at as_of implementer reviewer evidence_sha256 review_sha256 trials event gate history items';
+  fields(s, 'snapshot', s?.schema_version === 2 ? common + ' open_counterexamples_sha256' : common);
+  if (![1, 2].includes(s.schema_version)) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+  if (s.schema_version === 2) {
+    hash(s.open_counterexamples_sha256, 'snapshot.open_counterexamples_sha256', 64);
+    if (s.evidence_sha256 === null) reject('COUNTEREXAMPLE_WITHOUT_EVIDENCE', 'snapshot.evidence_sha256');
+  }
   if (typeof s.repo !== 'string' || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(s.repo)) {
     reject('INVALID_REPO', 'snapshot.repo');
   }
@@ -92,14 +97,26 @@ function validateTrials(s, plan, evidence) {
   return assess(plan, outcomes);
 }
 
+function validateReviewBinding(r, s, checks, path) {
+  if (r.schema_version !== 1) reject('REVIEW_BINDING_MISMATCH', path + '.schema_version');
+  for (const key of ['repo', 'item', 'candidate_sha', 'plan_sha256', 'attempt', 'evidence_sha256', 'reviewer']) {
+    if (r[key] !== s[key]) reject('REVIEW_BINDING_MISMATCH', path + '.' + key);
+  }
+  utc(r.reviewed_at, path + '.reviewed_at');
+  if (r.reviewed_at < s.started_at || r.reviewed_at > s.as_of ||
+      checks.some(c => c.result && c.result.observed_at > r.reviewed_at)) reject('INVALID_REVIEW_TIME', path + '.reviewed_at');
+}
+
+function validateReproduction(f, path) {
+  if (!Array.isArray(f.reproduction) || !f.reproduction.length) reject('MISSING_REPRODUCTION', path + '.reproduction');
+  f.reproduction.forEach((step, j) => line(step, path + '.reproduction[' + j + ']'));
+  line(f.observed, path + '.observed');
+  line(f.acceptance, path + '.acceptance');
+}
+
 function validateReview(r, s, checks) {
   fields(r, 'review', 'schema_version repo item candidate_sha plan_sha256 attempt evidence_sha256 reviewer reviewed_at outcome findings');
-  for (const key of ['schema_version', 'repo', 'item', 'candidate_sha', 'plan_sha256', 'attempt', 'evidence_sha256', 'reviewer']) {
-    if (r[key] !== s[key]) reject('REVIEW_BINDING_MISMATCH', 'review.' + key);
-  }
-  utc(r.reviewed_at, 'review.reviewed_at');
-  if (r.reviewed_at < s.started_at || r.reviewed_at > s.as_of ||
-      checks.some(c => c.result && c.result.observed_at > r.reviewed_at)) reject('INVALID_REVIEW_TIME', 'review.reviewed_at');
+  validateReviewBinding(r, s, checks, 'review');
   oneOf(r.outcome, 'review.outcome', ['accept', 'changes', ...localHolds]);
   if (!Array.isArray(r.findings) || (r.outcome === 'changes') !== (r.findings.length > 0)) {
     reject('INCONSISTENT_FINDINGS', 'review.findings');
@@ -110,10 +127,7 @@ function validateReview(r, s, checks) {
     const path = 'review.findings[' + i + ']';
     fields(f, path, 'test_id reproduction observed acceptance');
     if (!planned.has(f.test_id) || findings.has(f.test_id)) reject('INVALID_FINDING_ID', path + '.test_id');
-    if (!Array.isArray(f.reproduction) || !f.reproduction.length) reject('MISSING_REPRODUCTION', path + '.reproduction');
-    f.reproduction.forEach((step, j) => line(step, path + '.reproduction[' + j + ']'));
-    line(f.observed, path + '.observed');
-    line(f.acceptance, path + '.acceptance');
+    validateReproduction(f, path);
     findings.set(f.test_id, f);
   }
   if (r.outcome === 'accept' || r.outcome === 'changes') {
@@ -124,12 +138,33 @@ function validateReview(r, s, checks) {
   return checks.filter(c => findings.has(c.test_id)).map(c => findings.get(c.test_id));
 }
 
+function validateCounterexamples(record, s, plan, checks) {
+  const path = 'counterexamples';
+  fields(record, path, 'schema_version kind repo item candidate_sha plan_revision plan_sha256 attempt evidence_sha256 reviewer reviewed_at findings');
+  oneOf(record.kind, path + '.kind', ['independent_counterexamples']);
+  validateReviewBinding(record, s, checks, path);
+  if (record.plan_revision !== plan.revision) reject('PLAN_REVISION_MISMATCH', path + '.plan_revision');
+  if (!Array.isArray(record.findings) || !record.findings.length) reject('EMPTY_COUNTEREXAMPLES', path + '.findings');
+  const nameKey = id => id.normalize('NFKC').toLowerCase();
+  const used = new Set(plan.required_test_ids.map(nameKey));
+  for (const [i, finding] of record.findings.entries()) {
+    const at = path + '.findings[' + i + ']';
+    fields(finding, at, 'proposed_test_id reproduction observed acceptance');
+    identifier(finding.proposed_test_id, at + '.proposed_test_id');
+    const key = nameKey(finding.proposed_test_id);
+    if (used.has(key)) reject('COUNTEREXAMPLE_ID_COLLISION', at + '.proposed_test_id');
+    used.add(key);
+    validateReproduction(finding, at);
+  }
+}
+
 // All inputs are caller-supplied bytes. The snapshot is the supervisor's trust boundary.
 export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null,
-  { replayedExitId = null } = {}) {
-  const jsonOptions = { exactIntegers: replayedExitId !== null };
+  { replayedExitId = null, counterexampleBytes } = {}) {
+  const jsonOptions = { exactIntegers: replayedExitId !== null || counterexampleBytes !== undefined };
   const s = parseJson(snapshotBytes, 'snapshot', jsonOptions);
   validateSnapshot(s);
+  if (counterexampleBytes !== undefined && s.schema_version !== 2) reject('COUNTEREXAMPLE_SNAPSHOT_REQUIRED', 'snapshot.schema_version');
   if (replayedExitId !== null) {
     hash(replayedExitId, 'replayed_exit_id', 64);
     if (s.event.kind === 'codex_exit' && s.event.id !== replayedExitId) reject('CONFLICTING_EXIT_EVENT', 'snapshot.event');
@@ -139,9 +174,10 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
   function result(status, reason, action, item, feedback = []) {
     let proposal = null;
     if (item !== null) {
-      const key = [1, s.repo, s.item, s.candidate_sha, s.plan_sha256, s.attempt, s.started_at,
+      const key = [s.schema_version, s.repo, s.item, s.candidate_sha, s.plan_sha256, s.attempt, s.started_at,
         Object.keys(s.trials).sort().map(id => [id, s.trials[id]]),
         s.implementer, s.reviewer, s.evidence_sha256, s.review_sha256, status, reason, action, item];
+      if (s.schema_version === 2) key.push(s.open_counterexamples_sha256);
       proposal = { id: digest(JSON.stringify(key)), action, item };
     }
     return { status, reason, proposal, feedback };
@@ -167,6 +203,11 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
     review = pinned(reviewBytes, s.review_sha256, 'review', jsonOptions);
     feedback = validateReview(review, s, checks);
   }
+  if (s.schema_version === 2) {
+    checkPresence(counterexampleBytes ?? null, s.open_counterexamples_sha256, 'counterexamples');
+    const record = pinned(counterexampleBytes, s.open_counterexamples_sha256, 'counterexamples', jsonOptions);
+    validateCounterexamples(record, s, plan, checks);
+  }
   if (s.gate === 'stop_all') return stopped();
   if (s.gate !== 'open') return hold(s.gate);
   const current = s.items.find(item => item.id === s.item);
@@ -175,6 +216,9 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
   if (s.attempt > maxAttempts) return hold('attempt_limit');
   if (history.repeated) return hold('repeated_failure');
   if (review && localHolds.includes(review.outcome)) return hold(review.outcome);
+  if (s.schema_version === 2) {
+    return { ...hold('open_counterexample'), required_action: 'confirm_and_refreeze' };
+  }
   const failed = checks?.filter(c => c.reasons.length === 1 && c.reasons[0] === 'fail')
     .map(c => c.test_id) ?? [];
   const issues = [...failed, ...feedback.map(f => f.test_id)];

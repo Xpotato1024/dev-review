@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "repo": "example/counter",
+  "item": "counter",
+  "candidate_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "plan_sha256": "fbc04573674016e0df8e9fc7c152e5c4c18740f9c0fac785d9a8f5a35c5f60b3",
+  "attempt": 1,
+  "started_at": "2026-01-01T09:01:00Z",
+  "as_of": "2026-01-01T09:04:00Z",
+  "implementer": "builder",
+  "reviewer": "checker",
+  "evidence_sha256": "c12ab11834e18c834c983ce4c343e2a6507121789f3fca29899f42ac871228e1",
+  "review_sha256": "29bdf3e581a26aaacfa9a9b3d743c9f70bfc7327d5ff7fa1c7e9fde5c093591e",
+  "open_counterexamples_sha256": "29e391d8545092b924f2c2d3c0fe2689685fb132c1fa11f4029218b9e67c3f25",
+  "trials": { "normalize": "normalize-1" },
+  "event": { "kind": "refresh", "id": "check-counterexample" },
+  "gate": "open",
+  "history": [],
+  "items": [
+    { "id": "counter", "state": "active", "depends_on": [] },
+    { "id": "dependent", "state": "ready", "depends_on": ["counter"] },
+    { "id": "independent", "state": "ready", "depends_on": [] }
+  ]
+}
