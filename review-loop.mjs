@@ -12,11 +12,11 @@ function digest(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function pinned(bytes, expected, path) {
+function pinned(bytes, expected, path, jsonOptions) {
   if (!(bytes instanceof Uint8Array) || expected === null || digest(bytes) !== expected) {
     reject('ARTIFACT_PIN_MISMATCH', path);
   }
-  return parseJson(bytes, path);
+  return parseJson(bytes, path, jsonOptions);
 }
 
 function checkPresence(bytes, expected, path) {
@@ -125,9 +125,16 @@ function validateReview(r, s, checks) {
 }
 
 // All inputs are caller-supplied bytes. The snapshot is the supervisor's trust boundary.
-export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null) {
-  const s = parseJson(snapshotBytes, 'snapshot');
+export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null,
+  { replayedExitId = null } = {}) {
+  const jsonOptions = { exactIntegers: replayedExitId !== null };
+  const s = parseJson(snapshotBytes, 'snapshot', jsonOptions);
   validateSnapshot(s);
+  if (replayedExitId !== null) {
+    hash(replayedExitId, 'replayed_exit_id', 64);
+    if (s.event.kind === 'codex_exit' && s.event.id !== replayedExitId) reject('CONFLICTING_EXIT_EVENT', 'snapshot.event');
+    s.event = { kind: 'codex_exit', id: replayedExitId };
+  }
   const alternative = nextEligible(s.items, s.item);
   function result(status, reason, action, item, feedback = []) {
     let proposal = null;
@@ -140,24 +147,27 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
     return { status, reason, proposal, feedback };
   }
   const hold = reason => result('blocked', reason, 'consider_item', alternative);
-  if (s.gate === 'stop_all') return result('blocked', 'stop_all', null, null);
+  const stopped = () => result('blocked', 'stop_all', null, null);
+  // Replay validates the supplied packet before attributing an exit, even for a stopped queue.
+  if (s.gate === 'stop_all' && replayedExitId === null) return stopped();
 
-  const plan = pinned(planBytes, s.plan_sha256, 'plan');
+  const plan = pinned(planBytes, s.plan_sha256, 'plan', jsonOptions);
   validatePlan(plan);
   const history = validateAttempt(s, plan);
   checkPresence(evidenceBytes, s.evidence_sha256, 'evidence');
   checkPresence(reviewBytes, s.review_sha256, 'review');
   let checks = null;
   if (evidenceBytes !== null) {
-    checks = validateTrials(s, plan, pinned(evidenceBytes, s.evidence_sha256, 'evidence'));
+    checks = validateTrials(s, plan, pinned(evidenceBytes, s.evidence_sha256, 'evidence', jsonOptions));
   }
   let review = null;
   let feedback = [];
   if (reviewBytes !== null) {
     if (checks === null) reject('REVIEW_WITHOUT_EVIDENCE', 'review');
-    review = pinned(reviewBytes, s.review_sha256, 'review');
+    review = pinned(reviewBytes, s.review_sha256, 'review', jsonOptions);
     feedback = validateReview(review, s, checks);
   }
+  if (s.gate === 'stop_all') return stopped();
   if (s.gate !== 'open') return hold(s.gate);
   const current = s.items.find(item => item.id === s.item);
   const approved = new Set(s.items.filter(item => item.state === 'approved').map(item => item.id));

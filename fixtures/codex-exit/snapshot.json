@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "repo": "example/counter",
+  "item": "counter",
+  "candidate_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "plan_sha256": "fbc04573674016e0df8e9fc7c152e5c4c18740f9c0fac785d9a8f5a35c5f60b3",
+  "attempt": 1,
+  "started_at": "2026-01-01T09:01:00Z",
+  "as_of": "2026-01-01T09:04:00Z",
+  "implementer": "builder",
+  "reviewer": "checker",
+  "evidence_sha256": null,
+  "review_sha256": null,
+  "trials": {"normalize": "normalize-1"},
+  "event": {"kind": "refresh", "id": "before-replay"},
+  "gate": "open",
+  "history": [],
+  "items": [{"id": "counter", "state": "active", "depends_on": []}]
+}
