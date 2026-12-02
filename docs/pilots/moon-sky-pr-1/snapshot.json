@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "repo": "xpotato-site/xpotato-moon-sky",
+  "item": "moon-sky-pr1-shadow",
+  "candidate_sha": "ec4f2162a74aefa601500d2511c7fa316e979053",
+  "plan_sha256": "532074d264a348a1879c2e815ec7b1b0e0bd79c6e84d53ea0b001bbf33d42219",
+  "attempt": 1,
+  "started_at": "2026-12-02T16:34:40Z",
+  "as_of": "2026-12-02T16:34:40Z",
+  "implementer": "candidate-submit-role",
+  "reviewer": "unassigned-review-slot",
+  "evidence_sha256": "cb37cbc86bd85fca551575c91c1f3c100495a6b03eb0823e7e012269481054cf",
+  "review_sha256": null,
+  "trials": {
+    "geometry-suite": "moon-pr1-geometry-suite-1",
+    "signed-antipode": "moon-pr1-signed-antipode-1",
+    "manual-chart-ui": "moon-pr1-manual-chart-ui-1"
+  },
+  "event": {
+    "kind": "refresh",
+    "id": "moon-pr1-shadow-observation"
+  },
+  "gate": "open",
+  "history": [],
+  "items": [
+    {
+      "id": "moon-sky-pr1-shadow",
+      "state": "active",
+      "depends_on": []
+    }
+  ]
+}

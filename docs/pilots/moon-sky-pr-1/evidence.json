@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "moon-sky-pr1-shadow",
+  "revision": 1,
+  "plan_sha256": "532074d264a348a1879c2e815ec7b1b0e0bd79c6e84d53ea0b001bbf33d42219",
+  "submitted_sha": "ec4f2162a74aefa601500d2511c7fa316e979053",
+  "results": [
+    {
+      "trial_id": "moon-pr1-geometry-suite-1",
+      "attempt": 1,
+      "test_id": "geometry-suite",
+      "observed_at": "2026-12-02T16:34:40Z",
+      "kind": "observed",
+      "status": "pass",
+      "tested_sha": "ec4f2162a74aefa601500d2511c7fa316e979053",
+      "artifact_sha256": "bbf70a4e805a33ab7d964637e92fda71d12c2f08c937dc8dede74a3a69115c79",
+      "source": "公開観測集計の geometry-suite。候補コードの数値実行。"
+    },
+    {
+      "trial_id": "moon-pr1-signed-antipode-1",
+      "attempt": 1,
+      "test_id": "signed-antipode",
+      "observed_at": "2026-12-02T16:34:40Z",
+      "kind": "observed",
+      "status": "fail",
+      "tested_sha": "ec4f2162a74aefa601500d2511c7fa316e979053",
+      "artifact_sha256": "bbf70a4e805a33ab7d964637e92fda71d12c2f08c937dc8dede74a3a69115c79",
+      "source": "公開観測集計の signed-antipode。候補コードの数値実行。"
+    }
+  ],
+  "observed_summary": "既存幾何試験 5/5。追加の方向差は 11 入力中 2 入力で不一致。",
+  "unverified_summary": "必須の手動画面操作は未観測。カメラ・磁気・GPS・スマホ実機と独立レビューの証跡は未取得。",
+  "next_action": "境界の符号と丸め方を製品担当が確認し、必須の画面操作の証跡を取得してから独立レビューに渡す。",
+  "storage": {
+    "status": "local_saved",
+    "remote_sha": null
+  },
+  "preview": {
+    "status": "not_published"
+  },
+  "production": {
+    "status": "not_deployed"
+  }
+}
