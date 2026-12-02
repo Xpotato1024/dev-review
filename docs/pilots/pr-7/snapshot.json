@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "repo": "Xpotato1024/dev-review",
+  "item": "pr7-shadow",
+  "candidate_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+  "plan_sha256": "d3b7e5064c0f87186a90a6445e6f62e1ca22edbc5ecfdd60b31321fc5d485dec",
+  "attempt": 1,
+  "started_at": "2026-12-02T16:07:26Z",
+  "as_of": "2026-12-02T16:07:37Z",
+  "implementer": "pilot-collector",
+  "reviewer": "unassigned-review-slot",
+  "evidence_sha256": "c82c73646d6d8e63f7d2087f45d0cbf49c2d86821db9a84885801e8612388d57",
+  "review_sha256": null,
+  "trials": {
+    "node-suite": "pr7-node-suite-1",
+    "independent-suite": "pr7-independent-suite-1",
+    "demo-repeat": "pr7-demo-repeat-1"
+  },
+  "event": {
+    "kind": "refresh",
+    "id": "pr7-shadow-observation-1"
+  },
+  "gate": "open",
+  "history": [],
+  "items": [
+    {
+      "id": "pr7-shadow",
+      "state": "active",
+      "depends_on": []
+    }
+  ]
+}

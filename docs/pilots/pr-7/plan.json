@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "pr7-shadow",
+  "revision": 1,
+  "state": "frozen",
+  "kind": "regression",
+  "owner": "pilot-collector",
+  "frozen_at": "2026-12-02T16:06:59Z",
+  "audience": "Maintainers of Xpotato1024/dev-review PR 7.",
+  "job": "Replay the candidate's own tests locally and submit the new observations for independent review.",
+  "workaround": "The existing review loop reads native plan, evidence and snapshot bytes.",
+  "hypothesis": "The frozen local candidate reproduces its published example and waits for a separate human review.",
+  "counterevidence": "A failed, skipped, missing, stale or mismatched observation limits the conclusion. The example uses synthetic inputs.",
+  "baseline": {
+    "label": "PR 6 local parent (identity reference, no timing comparison)",
+    "ref": "7c3a6c74891e5e3a9667b43de22bf7c07559577d"
+  },
+  "candidate": {
+    "label": "PR 7 local candidate; public head f96d8a1e4682868c76e4d2aa6531f1be291da443 is separately reported tree-equivalent",
+    "sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416"
+  },
+  "fixture": {
+    "id": "pr7-tracked-tree-manifest",
+    "sha256": "37e086b1f9801ecfee34458579c823d2e21cb8039f29bf79d9e41fc5647dd3c8"
+  },
+  "environment": "Local Windows x64, Node v22.17.0. Clean Git tree 068563818823bb44bd3dd090b0bdd408ef3255c7. Serial commands, one Node test file at a time. No cache reset.",
+  "steps": [
+    "Check candidate HEAD, tree, SHA-256 of git ls-tree -r -z HEAD bytes and clean status before and after acquisition.",
+    "Run node --test --test-concurrency=1 --test-reporter=tap tests/*.test.mjs once, then node tests/independent.mjs . once.",
+    "Run node demo.mjs --json twice in separate fresh processes. Compare stdout bytes and count reported stages and mismatches.",
+    "Time each process from launch through return on a monotonic clock; capture a UTC observation time after return. Bind the aggregate receipt to this plan, candidate and first attempt.",
+    "Submit the native evidence without a human review. Probe missing data and use of this receipt under a different plan/candidate in memory."
+  ],
+  "primary_metric": {
+    "id": "adverse-observations",
+    "unit": "Failed, skipped, missing or unexpected checks"
+  },
+  "success_rule": "Node suite exit 0, 74 tests and 74 passes, zero fail/cancelled/skipped/todo. Independent suite exit 0, 33 checks and unchanged=true. Both demo exits 0, 11 distinct expected stages (7 main, 4 probes), no mismatches or premature readiness at a waiting stage, and identical output bytes.",
+  "guardrails": [
+    "Keep the real PR decision at verify/independent_review_required while no review exists; missing evidence must remain incomplete.",
+    "Reject evidence reuse for another candidate. No Codex exit event, signature, human approval or real-product observation may be inferred from synthetic stages."
+  ],
+  "required_test_ids": [
+    "node-suite",
+    "independent-suite",
+    "demo-repeat"
+  ],
+  "required_test_kinds": {
+    "node-suite": "observed",
+    "independent-suite": "observed",
+    "demo-repeat": "observed"
+  },
+  "proposed_decision": "hold"
+}

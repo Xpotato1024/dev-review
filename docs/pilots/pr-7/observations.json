@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "repo": "Xpotato1024/dev-review",
+  "pr": 7,
+  "tested_sha": "b18f7937fb3fb78d4c128116e8e60841c0f31416",
+  "tested_tree": "068563818823bb44bd3dd090b0bdd408ef3255c7",
+  "plan_sha256": "d3b7e5064c0f87186a90a6445e6f62e1ca22edbc5ecfdd60b31321fc5d485dec",
+  "attempt": 1,
+  "started_at": "2026-12-02T16:07:26Z",
+  "finished_at": "2026-12-02T16:07:37Z",
+  "node": "v22.17.0",
+  "platform": "win32",
+  "arch": "x64",
+  "observations": {
+    "node-suite": {
+      "exit_code": 0,
+      "elapsed_ms": 7423,
+      "observed_at": "2026-12-02T16:07:33Z",
+      "stdout_sha256": "f50f6b4dfe72f7b6461694d97f83d8cbcb273640da63dfc03b121a0ffba531f5",
+      "tests": 74,
+      "pass": 74,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "independent-suite": {
+      "exit_code": 0,
+      "elapsed_ms": 3360,
+      "observed_at": "2026-12-02T16:07:36Z",
+      "stdout_sha256": "03d98871be8e154aa0044fb2a11168f6630eda526969450d463ea7a729bbe556",
+      "independentPass": 33,
+      "pass_lines": 33,
+      "unchanged": true
+    },
+    "demo-repeat": {
+      "runs": [
+        {
+          "exit_code": 0,
+          "elapsed_ms": 89,
+          "observed_at": "2026-12-02T16:07:37Z",
+          "stdout_sha256": "007cfcf21d5ab6a10af09bbf4d854551499a905688c769804372ac0fa5c37dcb",
+          "stages": 11,
+          "main": 7,
+          "probes": 4,
+          "expected_stage_order": true,
+          "mismatches": 0,
+          "premature_ready": 0
+        },
+        {
+          "exit_code": 0,
+          "elapsed_ms": 90,
+          "observed_at": "2026-12-02T16:07:37Z",
+          "stdout_sha256": "007cfcf21d5ab6a10af09bbf4d854551499a905688c769804372ac0fa5c37dcb",
+          "stages": 11,
+          "main": 7,
+          "probes": 4,
+          "expected_stage_order": true,
+          "mismatches": 0,
+          "premature_ready": 0
+        }
+      ],
+      "identical_stdout": true
+    }
+  }
+}
