@@ -186,11 +186,38 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
     { replayedExitId, readCounterexamples, diagnostics });
 }
 
+function readSnapshot(snapshotBytes, jsonOptions) {
+  const s = parseJson(snapshotBytes, 'snapshot', jsonOptions);
+  validateSnapshot(s);
+  return s;
+}
+
+export function receiveEvidence(snapshotBytes, readAttachments) {
+  const jsonOptions = { exactIntegers: true };
+  const template = readSnapshot(snapshotBytes, jsonOptions);
+  if (template.schema_version !== 1) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+  if (template.evidence_sha256 !== null || template.review_sha256 !== null) reject('RECEIPT_ALREADY_PINNED', 'snapshot');
+  if (template.gate !== 'open') {
+    nextEligible(template.items, template.item);
+    return { reason: template.gate };
+  }
+
+  const [planBytes, evidenceBytes] = readAttachments();
+  if (!(evidenceBytes instanceof Uint8Array)) reject('EVIDENCE_REQUIRED', 'evidence');
+  const snapshot = { ...template, evidence_sha256: digest(evidenceBytes) };
+  const decision = decideSnapshot(snapshot, () => [planBytes, evidenceBytes, null], jsonOptions, { firstReceipt: true });
+  return decision.status === 'verify' ? { snapshot } : { reason: decision.reason };
+}
+
 export function decideWithAttachments(snapshotBytes, readAttachments,
   { replayedExitId = null, readCounterexamples, diagnostics = false } = {}) {
   const jsonOptions = { exactIntegers: replayedExitId !== null || readCounterexamples !== undefined };
-  const s = parseJson(snapshotBytes, 'snapshot', jsonOptions);
-  validateSnapshot(s);
+  return decideSnapshot(readSnapshot(snapshotBytes, jsonOptions), readAttachments, jsonOptions,
+    { replayedExitId, readCounterexamples, diagnostics });
+}
+
+function decideSnapshot(s, readAttachments, jsonOptions,
+  { replayedExitId = null, readCounterexamples, diagnostics = false, firstReceipt = false }) {
   if (readCounterexamples !== undefined && s.schema_version !== 2) reject('COUNTEREXAMPLE_SNAPSHOT_REQUIRED', 'snapshot.schema_version');
   if (replayedExitId !== null) {
     hash(replayedExitId, 'replayed_exit_id', 64);
@@ -227,7 +254,10 @@ export function decideWithAttachments(snapshotBytes, readAttachments,
   checkPresence(reviewBytes, s.review_sha256, 'review');
   let checks = null;
   if (evidenceBytes !== null) {
-    checks = validateTrials(s, plan, pinned(evidenceBytes, s.evidence_sha256, 'evidence', jsonOptions));
+    const evidence = pinned(evidenceBytes, s.evidence_sha256, 'evidence', jsonOptions);
+    checks = validateTrials(s, plan, evidence);
+    // Only result rows bind a v1 evidence packet to a particular attempt and trial.
+    if (firstReceipt && evidence.results.length === 0) reject('EVIDENCE_WITHOUT_TRIAL', 'evidence.results');
   }
   let review = null;
   let feedback = [];
