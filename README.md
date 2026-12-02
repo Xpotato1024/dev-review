@@ -71,6 +71,14 @@ Codex の終了通知を受けても完了にはしない。監督者が固定�
 
 外側の CLI は引数、読取り、入力契約のエラーも標準出力に JSON で返す。この場合は `blocked`、提案なし、終了値 2 となる。
 
+何を再確認するか知りたいときは、先頭に `--diagnostics` を付ける。次の保存票では、1回の呼び出しで `verify / incomplete_evidence` と、その内訳である `signed-antipode` の失敗（`fail`）、`manual-chart-ui` の未提出（`missing`）を取得できる。
+
+```text
+node loop-cli.mjs --diagnostics docs/pilots/moon-sky-pr-1/snapshot.json docs/pilots/moon-sky-pr-1/plan.json docs/pilots/moon-sky-pr-1/evidence.json -
+```
+
+`diagnostics.review` は独立レビューの受領状況を表す。PR #7 の保存票では `issues: []`、`review: "not_received"` となり、次の提案は独立レビューの取得になる。診断表示ではスナップショットの全体停止を確認した時点で、残りのファイルを開かず終了する。全体停止・権限拒否・入力拒否では `diagnostics: null` を返す。読み取り順と終了値は [ADR 0006](docs/adr/0006-actionable-diagnostics.md) に記載する。
+
 同梱の [スナップショット](fixtures/review-loop/snapshot.json)、[計画](fixtures/review-loop/plan.json)、[証拠](fixtures/review-loop/evidence.json)、[独立レビュー](fixtures/review-loop/review.json) は、架空のカウンターの同じ試行を指す。この4ファイルの組で `review_ready` を再現できる。
 
 ```text

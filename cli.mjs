@@ -245,6 +245,10 @@ function assess(p, outcomes) {
   });
 }
 
+export function evidenceIssues(checks) {
+  return checks.filter(check => check.reasons.length > 0).map(({ test_id, reasons }) => ({ test_id, reasons }));
+}
+
 // CommonMark code spans keep submitted prose literal, including embedded backticks.
 function literal(value) {
   let width = 1;
@@ -315,13 +319,10 @@ function main([command, ...paths]) {
   if (command === 'validate-plan') return JSON.stringify({ status: 'FROZEN', ...snapshot }) + '\n';
   const { data: evidence } = readJson(paths[1], 'evidence');
   const checks = assess(plan, validateEvidence(plan, plan_sha256, evidence));
-  const held = checks.filter(check => check.reasons.length > 0);
-  const status = held.length ? 'HOLD' : 'REVIEWING';
+  const issues = evidenceIssues(checks);
+  const status = issues.length ? 'HOLD' : 'REVIEWING';
   if (command === 'render-review') return render(plan, plan_sha256, evidence, checks, status);
-  if (held.length) {
-    const issues = held.map(({ test_id, reasons }) => ({ test_id, reasons }));
-    reject('HOLD', 'evidence.results', { issues });
-  }
+  if (issues.length) reject('HOLD', 'evidence.results', { issues });
   return JSON.stringify({ status, ...snapshot, submitted_sha: evidence.submitted_sha, proposed_decision: plan.proposed_decision }) + '\n';
 }
 
