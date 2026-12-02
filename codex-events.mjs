@@ -6,7 +6,7 @@ export const maxLogBytes = 1024 * 1024;
 const maxLineBytes = 64 * 1024;
 const maxEvents = 4096;
 
-function* events(bytes, tagged) {
+export function* jsonlEvents(bytes, unicodeScalars) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0) reject('EMPTY_OR_INVALID_LOG', 'events');
   if (bytes.length > maxLogBytes) reject('LOG_TOO_LARGE', 'events');
   if (bytes.at(-1) !== 10) reject('UNTERMINATED_LINE', 'events');
@@ -21,9 +21,17 @@ function* events(bytes, tagged) {
     if (row.includes(13) || (row[0] === 0xef && row[1] === 0xbb && row[2] === 0xbf)) {
       reject('INVALID_LINE_FRAMING', path);
     }
-    yield { row: parseJson(row, path, { exactIntegers: true, unicodeScalars: tagged }), path };
+    yield { row: parseJson(row, path, { exactIntegers: true, unicodeScalars }), path };
     start = lf + 1;
   }
+}
+
+export function validateUsage(usage, extendedCounters, path) {
+  const keys = ['input_tokens', 'cached_input_tokens', 'output_tokens'];
+  if (extendedCounters) keys.push('cache_write_input_tokens', 'reasoning_output_tokens');
+  objectShape(usage, keys, path);
+  if (!Object.values(usage).every(n => Number.isSafeInteger(n) && n >= 0) ||
+      usage.cached_input_tokens > usage.input_tokens) reject('INVALID_USAGE', path);
 }
 
 function validateSyntheticItem(row, path, active, completed) {
@@ -74,12 +82,10 @@ export function terminalEvent(bytes, expectedThread, profile = 'synthetic-v1') {
   const tagged = profile === releaseProfile;
   if (!tagged && profile !== 'synthetic-v1') reject('UNSUPPORTED_EVENT_PROFILE', 'events');
   const validateItem = tagged ? validateReleaseItem : validateSyntheticItem;
-  const usageKeys = ['input_tokens', 'cached_input_tokens', 'output_tokens'];
-  if (tagged) usageKeys.push('cache_write_input_tokens', 'reasoning_output_tokens');
   let state = 'thread';
   const active = new Map();
   const completed = new Set();
-  for (const { row, path } of events(bytes, tagged)) {
+  for (const { row, path } of jsonlEvents(bytes, tagged)) {
     if (state === 'thread') {
       objectShape(row, ['type', 'thread_id'], path);
       if (row.type !== 'thread.started') reject('EXPECTED_THREAD_START', path);
@@ -97,9 +103,7 @@ export function terminalEvent(bytes, expectedThread, profile = 'synthetic-v1') {
       if (active.size) reject('UNFINISHED_ITEM', path);
       if (row.type === 'turn.completed') {
         objectShape(row, ['type', 'usage'], path);
-        objectShape(row.usage, usageKeys, path);
-        if (!Object.values(row.usage).every(n => Number.isSafeInteger(n) && n >= 0) ||
-            row.usage.cached_input_tokens > row.usage.input_tokens) reject('INVALID_USAGE', path);
+        validateUsage(row.usage, tagged, path);
       } else {
         objectShape(row, ['type', 'error'], path);
         objectShape(row.error, ['message'], path);
