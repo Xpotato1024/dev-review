@@ -35,9 +35,10 @@ function readInput(name, role) {
 try {
   const names = process.argv.slice(2);
   const roles = ['envelope', 'events', 'snapshot', 'plan', 'evidence', 'review'];
+  if (names.length === 7) roles.push('counterexamples');
   if (names.length !== roles.length) reject('ARGUMENT_COUNT', 'arguments');
   const inputs = roles.map((role, i) =>
-    i >= 4 && names[i] === '-' ? null : readInput(names[i], role));
+    (role === 'evidence' || role === 'review') && names[i] === '-' ? null : readInput(names[i], role));
   const result = replay(...inputs);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exitCode = result.decision.status === 'review_ready' ? 0 : 1;

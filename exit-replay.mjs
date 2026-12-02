@@ -7,7 +7,7 @@ import { decide } from './review-loop.mjs';
 
 export const byteLimits = Object.freeze({
   envelope: 16 * 1024, events: maxLogBytes,
-  snapshot: 1024 * 1024, plan: 1024 * 1024, evidence: 1024 * 1024, review: 1024 * 1024,
+  snapshot: 1024 * 1024, plan: 1024 * 1024, evidence: 1024 * 1024, review: 1024 * 1024, counterexamples: 1024 * 1024,
 });
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -49,13 +49,14 @@ function matchPin(bytes, expected, role) {
   if (digest(bytes) !== expected) reject('RUN_PIN_MISMATCH', role);
 }
 
-function replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes, reviewBytes) {
+function replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes, reviewBytes, counterexampleBytes) {
   checkSize(envelopeBytes, 'envelope');
   checkSize(logBytes, 'events');
   checkSize(snapshotBytes, 'snapshot');
   checkSize(planBytes, 'plan');
   if (evidenceBytes !== null) checkSize(evidenceBytes, 'evidence');
   if (reviewBytes !== null) checkSize(reviewBytes, 'review');
+  if (counterexampleBytes !== undefined) checkSize(counterexampleBytes, 'counterexamples');
   const run = parseEnvelope(envelopeBytes);
   matchPin(logBytes, run.log_sha256, 'events');
   matchPin(snapshotBytes, run.snapshot_sha256, 'snapshot');
@@ -72,7 +73,7 @@ function replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenc
   const id = digest(JSON.stringify([...format, run.repo, run.job_id, run.candidate_sha,
     run.plan_sha256, run.plan_revision, run.attempt, run.thread_id, run.log_sha256, terminal, exitCode]));
   const event = { kind: 'codex_exit', id };
-  const decision = decide(snapshotBytes, planBytes, evidenceBytes, reviewBytes, { replayedExitId: id });
+  const decision = decide(snapshotBytes, planBytes, evidenceBytes, reviewBytes, { replayedExitId: id, counterexampleBytes });
   return {
     exit_evidence: { ...event, terminal, exit_code: exitCode },
     decision: exitCode === 0
@@ -82,13 +83,13 @@ function replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenc
 }
 
 // No exception or result exposes submitted text, property names, paths, commands or item IDs.
-export function replay(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null) {
+export function replay(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null, counterexampleBytes) {
   try {
-    return replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes, reviewBytes);
+    return replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenceBytes, reviewBytes, counterexampleBytes);
   } catch (error) {
     if (error instanceof InputError) {
       const location = /^(events\[\d+\])$/.exec(error.report.path)?.[1]
-        ?? /^(events|envelope|snapshot|plan|evidence|review)(?:\.|$)/.exec(error.report.path)?.[1]
+        ?? /^(events|envelope|snapshot|plan|evidence|review|counterexamples)(?:\.|$)/.exec(error.report.path)?.[1]
         ?? 'replay';
       throw new InputError(error.report.code, location);
     }
