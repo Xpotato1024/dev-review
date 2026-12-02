@@ -1,36 +1,6 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { InputError, reject } from './cli.mjs';
-import { byteLimits, replay } from './exit-replay.mjs';
-
-// Read only the named regular file. A growing capture cannot allocate beyond the role's limit.
-function readInput(name, role) {
-  const path = name.replaceAll('\\', '/');
-  if (!path || path.startsWith('//') || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) ||
-      (/^[a-z][a-z0-9+.-]*:/i.test(path) && !/^[a-z]:\//i.test(path))) {
-    reject('LOCAL_FILE_REQUIRED', role);
-  }
-  let fd;
-  try {
-    fd = openSync(name, constants.O_RDONLY | constants.O_NONBLOCK);
-    const file = fstatSync(fd);
-    if (!file.isFile()) reject('LOCAL_FILE_REQUIRED', role);
-    if (file.size > byteLimits[role]) reject('INPUT_TOO_LARGE', role);
-    const buffer = Buffer.alloc(file.size + 1);
-    let length = 0;
-    while (length < buffer.length) {
-      const count = readSync(fd, buffer, length, buffer.length - length, null);
-      if (!count) break;
-      length += count;
-    }
-    if (length !== file.size) reject('FILE_SIZE_CHANGED', role);
-    return buffer.subarray(0, length);
-  } catch (error) {
-    if (error instanceof InputError) throw error;
-    reject('READ_ERROR', role);
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-  }
-}
+import { replay } from './exit-replay.mjs';
+import { readInput } from './replay-input.mjs';
 
 try {
   const names = process.argv.slice(2);

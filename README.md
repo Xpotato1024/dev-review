@@ -132,6 +132,16 @@ node replay-cli.mjs fixtures/codex-release/envelope.json fixtures/codex-release/
 
 この合成例は開始イベントを伴わない `file_change` と5項目の `usage` を含む。期待値は終了証跡あり、`verify / incomplete_evidence`、CLI 終了値1。実バイナリとの照合は未実施。受理する型と順序は [タグ別プロファイルの ADR](docs/adr/0003-codex-release-schema.md) に記載する。
 
+### 0.172.0 のターン開始前エラーを診断する
+
+監督者が `rust-v0.172.0` を指定した実行記録と、対応する合成 JSONL を渡す。
+
+```text
+node pre-turn-cli.mjs fixtures/pre-turn-0172/run.json fixtures/pre-turn-0172/events.jsonl
+```
+
+この例はプロセス終了値0、ターン開始前のエラー5件、マーカー応答1件、ターン終了の組み合わせを再現する。診断結果は `{"classification":"zero_exit_with_pre_turn_errors","evidence_eligible":false}`、診断 CLI の終了値は1。終了証跡の発行やレビュー判定には接続しない。識別する範囲と残りの区分は [ADR 0008](docs/adr/0008-pre-turn-diagnostic.md) に記載する。
+
 ## 計画外の独立反例を保留する
 
 監督者が未解決の反例を認めた項目には、版2のスナップショットと、そこで SHA-256 を固定した反例票を使う。次の合成例は、計画済みの数値試験と通常のレビューが通っていても、キーボード操作でフォーカスが失われるという別の観測が残る場合を示す。

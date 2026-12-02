@@ -2,20 +2,13 @@ import { createHash } from 'node:crypto';
 import {
   fields, hash, identifier, InputError, parseJson, positive, reject,
 } from './cli.mjs';
-import { maxLogBytes, releaseProfile, terminalEvent } from './codex-events.mjs';
+import { releaseProfile, terminalEvent } from './codex-events.mjs';
+import { byteLimits, checkSize } from './replay-input.mjs';
 import { decide } from './review-loop.mjs';
 
-export const byteLimits = Object.freeze({
-  envelope: 16 * 1024, events: maxLogBytes,
-  snapshot: 1024 * 1024, plan: 1024 * 1024, evidence: 1024 * 1024, review: 1024 * 1024, counterexamples: 1024 * 1024,
-});
+export { byteLimits };
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-
-function checkSize(bytes, role) {
-  if (!(bytes instanceof Uint8Array)) reject('BYTES_REQUIRED', role);
-  if (bytes.length > byteLimits[role]) reject('INPUT_TOO_LARGE', role);
-}
 
 function parseEnvelope(bytes) {
   const run = parseJson(bytes, 'envelope', { exactIntegers: true });
