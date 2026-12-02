@@ -88,6 +88,22 @@ node --test tests/review-loop.test.mjs tests/queue.test.mjs
 
 試行とレビューの固定、再試行の停止、独立項目の選び方は [ローカルレビュー判定の ADR](docs/adr/0001-local-review-loop.md) に記載する。
 
+### 初回の証拠を受け取る
+
+監督者が指定したスナップショット雛形、凍結計画、証拠票をこの順で渡す。同梱の架空のカウンターでは次の1行で、証拠の SHA-256 を設定した次のスナップショット候補が標準出力に出る。
+
+```text
+node receipt-cli.mjs fixtures/codex-exit/snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json
+```
+
+終了値0は候補を組み立てられたことを示す。監督者が出所と内容を確認して採用する場合だけ、標準出力の JSON を未使用の名前（例 `received-snapshot.json`）に保存する。ピンの手編集は不要。次のコマンドで、この例は `verify / independent_review_required`、終了値1になる。
+
+```text
+node loop-cli.mjs --diagnostics received-snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json -
+```
+
+保留は終了値1、票の欠落やピンの不一致などの入力エラーは終了値2で、いずれも標準出力は空になり、標準エラーに理由が出る。受領できる条件と証拠の扱いは [ADR 0007](docs/adr/0007-evidence-receipt.md) に記載する。
+
 ## 保存した終了イベントを再生する
 
 `node replay-cli.mjs ENVELOPE EVENTS SNAPSHOT PLAN EVIDENCE|- REVIEW|-` は、監督者の実行記録と保存済みの `codex exec --json` 形式の JSONL を照合する。スナップショットと計画は必須。試験証拠と独立レビューの未受領欄には `-` を渡す。
