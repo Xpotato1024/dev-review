@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  assess, fields, hash, identifier, line, oneOf, parseJson, positive, reject,
+  assess, evidenceIssues, fields, hash, identifier, line, oneOf, parseJson, positive, reject,
   utc, validateEvidence, validatePlan,
 } from './cli.mjs';
 import { nextEligible } from './queue.mjs';
@@ -180,17 +180,25 @@ export function queueHoldReason(s) {
 
 // All inputs are caller-supplied bytes. The snapshot is the supervisor's trust boundary.
 export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewBytes = null,
-  { replayedExitId = null, counterexampleBytes } = {}) {
-  const jsonOptions = { exactIntegers: replayedExitId !== null || counterexampleBytes !== undefined };
+  { replayedExitId = null, counterexampleBytes, diagnostics = false } = {}) {
+  const readCounterexamples = counterexampleBytes === undefined ? undefined : () => counterexampleBytes;
+  return decideWithAttachments(snapshotBytes, () => [planBytes, evidenceBytes, reviewBytes],
+    { replayedExitId, readCounterexamples, diagnostics });
+}
+
+export function decideWithAttachments(snapshotBytes, readAttachments,
+  { replayedExitId = null, readCounterexamples, diagnostics = false } = {}) {
+  const jsonOptions = { exactIntegers: replayedExitId !== null || readCounterexamples !== undefined };
   const s = parseJson(snapshotBytes, 'snapshot', jsonOptions);
   validateSnapshot(s);
-  if (counterexampleBytes !== undefined && s.schema_version !== 2) reject('COUNTEREXAMPLE_SNAPSHOT_REQUIRED', 'snapshot.schema_version');
+  if (readCounterexamples !== undefined && s.schema_version !== 2) reject('COUNTEREXAMPLE_SNAPSHOT_REQUIRED', 'snapshot.schema_version');
   if (replayedExitId !== null) {
     hash(replayedExitId, 'replayed_exit_id', 64);
     if (s.event.kind === 'codex_exit' && s.event.id !== replayedExitId) reject('CONFLICTING_EXIT_EVENT', 'snapshot.event');
     s.event = { kind: 'codex_exit', id: replayedExitId };
   }
   const alternative = nextEligible(s.items, s.item);
+  let assessment = null;
   function result(status, reason, action, item, feedback = []) {
     let proposal = null;
     if (item !== null) {
@@ -200,13 +208,18 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
       if (s.schema_version === 2) key.push(s.open_counterexamples_sha256);
       proposal = { id: digest(JSON.stringify(key)), action, item };
     }
-    return { status, reason, proposal, feedback };
+    if (!diagnostics) return { status, reason, proposal, feedback };
+    return { status, reason, proposal, diagnostics: feedback.length
+      ? { ...assessment, finding_test_ids: feedback.map(f => f.test_id) }
+      : assessment };
   }
   const hold = reason => result('blocked', reason, 'consider_item', alternative);
   const stopped = () => result('blocked', 'stop_all', null, null);
   // Replay validates the supplied packet before attributing an exit, even for a stopped queue.
   if (s.gate === 'stop_all' && replayedExitId === null) return stopped();
 
+  const [planBytes, evidenceBytes, reviewBytes] = readAttachments();
+  const counterexampleBytes = readCounterexamples?.();
   const plan = pinned(planBytes, s.plan_sha256, 'plan', jsonOptions);
   validatePlan(plan);
   const history = validateAttempt(s, plan);
@@ -229,6 +242,14 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
     validateCounterexamples(record, s, plan, checks);
   }
   if (s.gate === 'stop_all') return stopped();
+  // Publish observations only after every supplied artifact has passed its binding checks.
+  if (diagnostics && s.gate !== 'policy_denied' && review?.outcome !== 'policy_denied') {
+    assessment = {
+      evidence: checks === null ? 'not_received' : 'assessed',
+      issues: checks === null ? null : evidenceIssues(checks),
+      review: review?.outcome ?? 'not_received',
+    };
+  }
   const queueHold = queueHoldReason(s);
   if (queueHold) return hold(queueHold);
   if (s.attempt > maxAttempts) return hold('attempt_limit');
