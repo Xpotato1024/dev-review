@@ -102,7 +102,13 @@ node receipt-cli.mjs fixtures/codex-exit/snapshot.json fixtures/review-loop/plan
 node loop-cli.mjs --diagnostics received-snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json -
 ```
 
-保留は終了値1、票の欠落やピンの不一致などの入力エラーは終了値2で、いずれも標準出力は空になり、標準エラーに理由が出る。受領できる条件と証拠の扱いは [ADR 0007](docs/adr/0007-evidence-receipt.md) に記載する。
+保存前に診断だけを確認する場合は、次の1行を使う。標準出力は上の二段手順と同じ診断 JSON で、この例の終了値は1（独立レビュー待ち）。候補の一時ファイルは不要。
+
+```text
+node receipt-cli.mjs --check fixtures/codex-exit/snapshot.json fixtures/review-loop/plan.json fixtures/review-loop/evidence.json
+```
+
+両モードとも、受領自体が保留なら終了値1、票の欠落やピンの不一致などの入力エラーなら終了値2となる。この場合は標準出力が空になり、標準エラーに理由が出る。受領できる条件と証拠の扱いは [ADR 0007](docs/adr/0007-evidence-receipt.md) に記載する。
 
 ## 保存した終了イベントを再生する
 

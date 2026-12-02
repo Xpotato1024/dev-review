@@ -18,10 +18,19 @@ const digest = raw => createHash('sha256').update(raw).digest('hex');
 const receipt = (s, p, e) => receiveEvidence(s, () => [p, e]);
 const hasCode = code => error => error instanceof InputError && error.report.code === code;
 
-function run(args) {
-  const result = spawnSync(process.execPath, [path('receipt-cli.mjs'), ...args], { timeout: 10000 });
+function run(args, cli = 'receipt-cli.mjs') {
+  const result = spawnSync(process.execPath, [path(cli), ...args], { timeout: 10000 });
   assert.ifError(result.error);
   return result;
+}
+
+function expectRefusal(args, status, reason) {
+  for (const flags of [[], ['--check']]) {
+    const result = run([...flags, ...args]);
+    assert.equal(result.status, status);
+    assert.equal(result.stdout.length, 0);
+    assert.deepEqual(result.stderr, Buffer.from(JSON.stringify({ reason }) + '\n'));
+  }
 }
 
 test('the CLI emits only the reproducible first receipt, without changing any input', () => {
@@ -41,10 +50,7 @@ test('the CLI emits only the reproducible first receipt, without changing any in
     [[path('fixtures/independent-counterexample/snapshot.json'), ...files.slice(1)], 'UNSUPPORTED_SCHEMA'],
     [[files[0], files[1], path('fixtures/review-loop/no-such-evidence.json')], 'READ_ERROR'],
   ]) {
-    const result = run(args);
-    assert.equal(result.status, 2);
-    assert.equal(result.stdout.length, 0);
-    assert.deepEqual(JSON.parse(result.stderr), { reason });
+    expectRefusal(args, 2, reason);
   }
   assert.deepEqual(files.map(name => readFileSync(name)), [template, plan, evidence]);
 });
@@ -56,10 +62,7 @@ test('the CLI emits only a hold reason when the supervisor closes the gate', () 
   try {
     for (const gate of ['stop_all', 'policy_denied']) {
       writeFileSync(name, bytes({ ...JSON.parse(template), gate }));
-      const result = run([name, absent, absent]);
-      assert.equal(result.status, 1);
-      assert.equal(result.stdout.length, 0);
-      assert.deepEqual(JSON.parse(result.stderr), { reason: gate });
+      expectRefusal([name, absent, absent], 1, gate);
     }
   } finally {
     rmSync(name, { force: true });
@@ -77,6 +80,16 @@ test('the digest covers the exact evidence bytes and a receipt preserves fail an
     assert.throws(() => decide(bytes(candidate), plan, raw === compact ? spaced : compact),
       hasCode('ARTIFACT_PIN_MISMATCH'));
   }
+  const [s, twoTests, raw] = partialPacket();
+  const next = decide(bytes(receipt(s, twoTests, raw).snapshot), twoTests, raw, null, { diagnostics: true });
+  assert.equal(next.status, 'verify');
+  assert.equal(next.diagnostics.review, 'not_received');
+  assert.deepEqual(next.diagnostics.issues, [
+    { test_id: 'normalize', reasons: ['fail'] }, { test_id: 'manual-chart', reasons: ['missing'] },
+  ]);
+});
+
+function partialPacket() {
   const p = JSON.parse(plan);
   p.required_test_ids.push('manual-chart');
   p.required_test_kinds['manual-chart'] = 'observed';
@@ -87,13 +100,60 @@ test('the digest covers the exact evidence bytes and a receipt preserves fail an
   const e = JSON.parse(evidence);
   e.plan_sha256 = s.plan_sha256;
   e.results[0].status = 'fail';
-  const raw = bytes(e);
-  const next = decide(bytes(receipt(bytes(s), twoTests, raw).snapshot), twoTests, raw, null, { diagnostics: true });
-  assert.equal(next.status, 'verify');
-  assert.equal(next.diagnostics.review, 'not_received');
-  assert.deepEqual(next.diagnostics.issues, [
-    { test_id: 'normalize', reasons: ['fail'] }, { test_id: 'manual-chart', reasons: ['missing'] },
-  ]);
+  e.results[0].source = 'Synthetic raw log: example-run --dry-run';
+  return [bytes(s), twoTests, bytes(e)];
+}
+
+test('--check emits the exact two-stage diagnostics, and stops when the receipt is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'receipt-check-'));
+  const inputs = ['template.json', 'plan.json', 'evidence.json'].map(name => join(dir, name));
+  const saved = join(dir, 'received.json');
+  try {
+    for (const [packet, reason] of [
+      [[template, plan, evidence], 'independent_review_required'],
+      [partialPacket(), 'incomplete_evidence'],
+    ]) {
+      packet.forEach((raw, i) => writeFileSync(inputs[i], raw));
+      const checked = run(['--check', ...inputs]);
+      assert.deepEqual(inputs.map(name => readFileSync(name)), packet);
+
+      const staged = run(inputs);
+      assert.equal(staged.status, 0);
+      writeFileSync(saved, staged.stdout);
+      const diagnostic = run(['--diagnostics', saved, ...inputs.slice(1), '-'], 'loop-cli.mjs');
+      assert.equal(diagnostic.status, 1);
+      assert.equal(checked.status, diagnostic.status);
+      assert.deepEqual(checked.stdout, diagnostic.stdout);
+      assert.equal(checked.stderr.length, 0);
+      assert.ok(!checked.stdout.includes('receipt-check-'));
+      assert.ok(!checked.stdout.includes('example-run'));
+      const report = JSON.parse(checked.stdout);
+      assert.equal(report.status, 'verify');
+      assert.equal(report.reason, reason);
+      assert.equal(report.diagnostics.review, 'not_received');
+    }
+
+    const s = JSON.parse(template);
+    const p = JSON.parse(plan);
+    const e = JSON.parse(evidence);
+    p.candidate.sha = 'b'.repeat(40);
+    s.candidate_sha = e.submitted_sha = p.candidate.sha;
+    s.plan_sha256 = e.plan_sha256 = digest(bytes(p));
+    [s, p, e].forEach((value, i) => writeFileSync(inputs[i], bytes(value)));
+    expectRefusal(inputs, 2, 'TESTED_SHA_MISMATCH');
+    writeFileSync(inputs[2], bytes({ ...e, results: [] }));
+    expectRefusal(inputs, 2, 'EVIDENCE_WITHOUT_TRIAL');
+
+    // This is a valid submission, but the receipt is held while its prerequisite is pending.
+    const held = JSON.parse(template);
+    held.items[0].depends_on = ['prerequisite'];
+    held.items.push({ id: 'prerequisite', state: 'ready', depends_on: [] });
+    [bytes(held), plan, evidence].forEach((raw, i) => writeFileSync(inputs[i], raw));
+    expectRefusal(inputs, 1, 'unapproved_dependency');
+  } finally {
+    for (const name of [...inputs, saved]) rmSync(name, { force: true });
+    rmdirSync(dir);
+  }
 });
 
 test('a packet without a trial row cannot consume the first receipt of either attempt', () => {
