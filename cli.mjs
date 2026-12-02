@@ -24,7 +24,7 @@ function readLocalBytes(name, path) {
   }
 }
 
-function parseJson(bytes, path, { exactIntegers = false } = {}) {
+function parseJson(bytes, path, { exactIntegers = false, unicodeScalars = false } = {}) {
   let text;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -34,13 +34,16 @@ function parseJson(bytes, path, { exactIntegers = false } = {}) {
   let data;
   try {
     // A captured exit code or revision must not round to a different integer during decoding.
-    const integerLiteral = (_key, value, context) => {
-      if (typeof value === 'number' && (!Number.isSafeInteger(value) || context?.source !== String(value))) {
+    const checkLiteral = (key, value, context) => {
+      if (exactIntegers && typeof value === 'number' && (!Number.isSafeInteger(value) || context?.source !== String(value))) {
         reject('INVALID_INTEGER_LITERAL', path);
+      }
+      if (unicodeScalars && (!key.isWellFormed() || (typeof value === 'string' && !value.isWellFormed()))) {
+        reject('INVALID_UNICODE_SCALAR', path);
       }
       return value;
     };
-    data = JSON.parse(text, exactIntegers ? integerLiteral : undefined);
+    data = JSON.parse(text, exactIntegers || unicodeScalars ? checkLiteral : undefined);
   } catch (error) {
     if (error instanceof InputError) throw error;
     reject('INVALID_JSON', path);
@@ -74,6 +77,14 @@ function checkObjectKeys(text, path) {
       if (keys.has(key)) reject('DUPLICATE_JSON_KEY', path);
       keys.add(key);
     }
+  }
+}
+
+// Log keys can contain private data. Report only the supplied record location.
+export function objectShape(value, keys, path) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== keys.length || !keys.every(key => Object.hasOwn(value, key))) {
+    reject('EVENT_SHAPE', path);
   }
 }
 

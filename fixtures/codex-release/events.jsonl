@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"Synthetic note about the example counter."}}
+{"type":"item.completed","item":{"id":"item_1","type":"file_change","changes":[{"path":"example/counter.txt","kind":"update"},{"path":"example/counts.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Synthetic change recorded."}}
+{"type":"turn.completed","usage":{"input_tokens":20,"cached_input_tokens":6,"cache_write_input_tokens":3,"output_tokens":9,"reasoning_output_tokens":4}}
