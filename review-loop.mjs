@@ -5,28 +5,35 @@ import {
 } from './cli.mjs';
 import { nextEligible } from './queue.mjs';
 
-const maxAttempts = 3;
+export const maxAttempts = 3;
 const localHolds = ['policy_denied', 'environment_blocked', 'manual'];
 
 function digest(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function pinned(bytes, expected, path, jsonOptions) {
+export function pinned(bytes, expected, path, jsonOptions) {
   if (!(bytes instanceof Uint8Array) || expected === null || digest(bytes) !== expected) {
     reject('ARTIFACT_PIN_MISMATCH', path);
   }
   return parseJson(bytes, path, jsonOptions);
 }
 
-function checkPresence(bytes, expected, path) {
+export function checkPresence(bytes, expected, path) {
   if ((bytes === null) !== (expected === null)) reject('ARTIFACT_PRESENCE_MISMATCH', path);
 }
 
-function validateSnapshot(s) {
-  const common = 'schema_version repo item candidate_sha plan_sha256 attempt started_at as_of implementer reviewer evidence_sha256 review_sha256 trials event gate history items';
-  fields(s, 'snapshot', s?.schema_version === 2 ? common + ' open_counterexamples_sha256' : common);
-  if (![1, 2].includes(s.schema_version)) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+export function validateSnapshot(s, { refreeze = false } = {}) {
+  const common = 'schema_version repo item candidate_sha plan_sha256 attempt started_at as_of implementer reviewer evidence_sha256 review_sha256 trials event gate';
+  if (refreeze) {
+    fields(s, 'snapshot', common + ' items kind predecessor_snapshot_sha256');
+    if (s.schema_version !== 3) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+    oneOf(s.kind, 'snapshot.kind', ['counterexample_refreeze']);
+    hash(s.predecessor_snapshot_sha256, 'snapshot.predecessor_snapshot_sha256', 64);
+  } else {
+    fields(s, 'snapshot', common + ' history items' + (s?.schema_version === 2 ? ' open_counterexamples_sha256' : ''));
+    if (![1, 2].includes(s.schema_version)) reject('UNSUPPORTED_SCHEMA', 'snapshot.schema_version');
+  }
   if (s.schema_version === 2) {
     hash(s.open_counterexamples_sha256, 'snapshot.open_counterexamples_sha256', 64);
     if (s.evidence_sha256 === null) reject('COUNTEREXAMPLE_WITHOUT_EVIDENCE', 'snapshot.evidence_sha256');
@@ -56,7 +63,7 @@ function validateSnapshot(s) {
   oneOf(s.gate, 'snapshot.gate', ['open', 'awaiting_confirmation', ...localHolds, 'stop_all']);
 }
 
-function validateAttempt(s, plan) {
+export function validateTrialAssignment(s, plan) {
   if (plan.id !== s.item || plan.candidate.sha !== s.candidate_sha) reject('PLAN_TARGET_MISMATCH', 'plan');
   if (plan.frozen_at > s.started_at) reject('ATTEMPT_BEFORE_FREEZE', 'snapshot.started_at');
   const checks = new Set(plan.required_test_ids);
@@ -68,6 +75,11 @@ function validateAttempt(s, plan) {
     if (trialIds.has(trial)) reject('DUPLICATE_TRIAL', 'snapshot.trials.' + id);
     trialIds.add(trial);
   }
+  return checks;
+}
+
+function validateAttempt(s, plan) {
+  const checks = validateTrialAssignment(s, plan);
   if (!Array.isArray(s.history) || s.history.length !== s.attempt - 1) reject('INCOMPLETE_HISTORY', 'snapshot.history');
   const previous = new Set();
   let repeated = false;
@@ -86,7 +98,7 @@ function validateAttempt(s, plan) {
   return { previous, repeated };
 }
 
-function validateTrials(s, plan, evidence) {
+export function validateTrials(s, plan, evidence) {
   const outcomes = validateEvidence(plan, s.plan_sha256, evidence);
   for (const [id, row] of outcomes) {
     if (row.attempt !== s.attempt || row.trial_id !== s.trials[id]) reject('TRIAL_MISMATCH', 'evidence.results.' + id);
@@ -114,7 +126,7 @@ function validateReproduction(f, path) {
   line(f.acceptance, path + '.acceptance');
 }
 
-function validateReview(r, s, checks) {
+export function validateReview(r, s, checks) {
   fields(r, 'review', 'schema_version repo item candidate_sha plan_sha256 attempt evidence_sha256 reviewer reviewed_at outcome findings');
   validateReviewBinding(r, s, checks, 'review');
   oneOf(r.outcome, 'review.outcome', ['accept', 'changes', ...localHolds]);
@@ -156,6 +168,14 @@ function validateCounterexamples(record, s, plan, checks) {
     used.add(key);
     validateReproduction(finding, at);
   }
+}
+
+// Called after nextEligible has validated the entire queue.
+export function queueHoldReason(s) {
+  if (s.gate !== 'open') return s.gate;
+  const current = s.items.find(item => item.id === s.item);
+  const approved = new Set(s.items.filter(item => item.state === 'approved').map(item => item.id));
+  return current.depends_on.some(id => !approved.has(id)) ? 'unapproved_dependency' : null;
 }
 
 // All inputs are caller-supplied bytes. The snapshot is the supervisor's trust boundary.
@@ -209,10 +229,8 @@ export function decide(snapshotBytes, planBytes, evidenceBytes = null, reviewByt
     validateCounterexamples(record, s, plan, checks);
   }
   if (s.gate === 'stop_all') return stopped();
-  if (s.gate !== 'open') return hold(s.gate);
-  const current = s.items.find(item => item.id === s.item);
-  const approved = new Set(s.items.filter(item => item.state === 'approved').map(item => item.id));
-  if (current.depends_on.some(id => !approved.has(id))) return hold('unapproved_dependency');
+  const queueHold = queueHoldReason(s);
+  if (queueHold) return hold(queueHold);
   if (s.attempt > maxAttempts) return hold('attempt_limit');
   if (history.repeated) return hold('repeated_failure');
   if (review && localHolds.includes(review.outcome)) return hold(review.outcome);

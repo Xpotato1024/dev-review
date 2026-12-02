@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "id": "counter",
+  "revision": 2,
+  "state": "frozen",
+  "kind": "regression",
+  "owner": "builder",
+  "frozen_at": "2026-01-01T09:05:00Z",
+  "audience": "Maintainers of a fictional counter.",
+  "job": "Normalize a signed integer counter to a nonnegative value.",
+  "workaround": "Use the example input and output pairs as a lookup table.",
+  "hypothesis": "Mapping negatives to zero preserves positive counts.",
+  "counterevidence": "A result outside the three examples is untested.",
+  "baseline": {
+    "label": "Integer identity",
+    "ref": "Synthetic reference mapping n to n."
+  },
+  "candidate": {
+    "label": "Fictional counter with keyboard focus correction",
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "fixture": {
+    "id": "signed-counts",
+    "sha256": "1c6579020b51c64002ee3774a1f2adf8c6dfecf1dfeaa6c966f0a62dba3391b1"
+  },
+  "environment": "Synthetic example. The repository, candidate, actors and timestamps are invented.",
+  "steps": [
+    "Normalize the input vector [-2,0,3] in order and compare it with [0,0,3].",
+    "Focus the fictional counter field and enter -2.",
+    "Press Enter to normalize it."
+  ],
+  "primary_metric": {
+    "id": "matches",
+    "unit": "Matching vector entries"
+  },
+  "success_rule": "All three outputs equal [0,0,3] in order. The value becomes zero and keyboard focus remains in the counter field.",
+  "guardrails": [
+    "The zero and positive inputs retain their original values."
+  ],
+  "required_test_ids": [
+    "normalize",
+    "keyboard-correction"
+  ],
+  "required_test_kinds": {
+    "normalize": "synthetic",
+    "keyboard-correction": "synthetic"
+  },
+  "proposed_decision": "continue",
+  "counterexample_tests": [
+    {
+      "test_id": "keyboard-correction",
+      "reproduction": [
+        "Focus the fictional counter field and enter -2.",
+        "Press Enter to normalize it."
+      ],
+      "acceptance": "The value becomes zero and keyboard focus remains in the counter field."
+    }
+  ]
+}

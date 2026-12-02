@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "kind": "counterexample_refreeze",
+  "predecessor_snapshot_sha256": "a0a21e927d51ef8a5adca1f5c970c3cd00cdde886d88961b7454364c96f0d2a9",
+  "repo": "example/counter",
+  "item": "counter",
+  "candidate_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "plan_sha256": "5c5cb85291ef9f101454833b145943ebb6cf792bf4f42606d77196744c13f43e",
+  "attempt": 2,
+  "started_at": "2026-01-01T09:06:00Z",
+  "as_of": "2026-01-01T09:09:00Z",
+  "implementer": "builder",
+  "reviewer": "checker",
+  "evidence_sha256": "01c91d751a77d25587535d63328293e6491adfbcc801e99a766fee4fe70f7d69",
+  "review_sha256": "baa0378f73eee3e10e89474218bb033fafa7937cb6dd15af76f150a0ee3c93c2",
+  "trials": {
+    "normalize": "normalize-2",
+    "keyboard-correction": "keyboard-2"
+  },
+  "event": {
+    "kind": "refresh",
+    "id": "check-refreeze"
+  },
+  "gate": "open",
+  "items": [
+    {
+      "id": "counter",
+      "state": "active",
+      "depends_on": []
+    },
+    {
+      "id": "dependent",
+      "state": "ready",
+      "depends_on": [
+        "counter"
+      ]
+    },
+    {
+      "id": "independent",
+      "state": "ready",
+      "depends_on": []
+    }
+  ]
+}
