@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "thermal-layer-order",
+  "revision": 1,
+  "plan_sha256": "af575dbceb27d413f6d6673cd18bcf0c642425a6cca9d47dbc54b984c8d454ab",
+  "submitted_sha": "c47385afd9b2b590dcdeb2ba377f1a96feff8a9e",
+  "results": [
+    {
+      "trial_id": "wall-pair",
+      "attempt": 1,
+      "test_id": "thermal-oracle",
+      "observed_at": "2026-12-01T00:01:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "c47385afd9b2b590dcdeb2ba377f1a96feff8a9e",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777799999999",
+      "source": "設計資料にある合成二層の計算チェック。数字の参照値のみで成果物の添付なし。"
+    }
+  ],
+  "observed_summary": "合成二層の入替えで熱流束は 1000 W/m2 のまま、界面温度は 75→20 °C。",
+  "unverified_summary": "人の理解度、正答時間、需要は未測定。LearnChemE で同じ操作を行う比較は成立していない。",
+  "next_action": "教材試験担当が切替あり・なしで90秒以内に変化と理由を全問正答する割合を比較するため、必要人数と採否基準を実施前に固定する。",
+  "storage": { "status": "local_saved", "remote_sha": null },
+  "preview": { "status": "private" },
+  "production": { "status": "not_deployed" }
+}

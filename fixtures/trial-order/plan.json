@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "trial-order",
+  "revision": 1,
+  "state": "frozen",
+  "kind": "product_comparison",
+  "owner": "実験計画担当",
+  "frozen_at": "2026-12-01T01:00:00Z",
+  "audience": "参加者ごとの条件順を準備する実験担当者",
+  "job": "条件順を割り当て、参加者別の表で途中人数の偏りを確認する。",
+  "workaround": "CitationEasy の Williams 型と参加者別 CSV を使って割当表を確認する。",
+  "hypothesis": "途中人数の偏り表示が割当ミスの発見を助ける可能性がある。",
+  "counterevidence": "CitationEasy も Williams 型と参加者別 CSV を提供しており、生成・出力機能には重なりがある。",
+  "baseline": { "label": "CitationEasy", "ref": "Latin Square Generator・設計資料の機能比較記録" },
+  "candidate": { "label": "試行順ジェネレーター", "sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4" },
+  "fixture": { "id": "anonymous-order-set", "sha256": "2222222233333333444444445555555566666666777777778888888899999999" },
+  "environment": "合成 fixture。匿名の条件と参加者記号を使う。時刻・保全状態は例示値で、数字の参照ハッシュに添付ファイルはない。",
+  "steps": ["Williams 型の4・5・6条件で順序表を生成し、匿名の参加者別 CSV と照合する。", "比較試験では同一の途中人数、誤割当と終了条件を両手段に与える。"],
+  "primary_metric": { "id": "allocation-errors", "unit": "見落とした誤割当の件数" },
+  "success_rule": "順序表と参加者別 CSV の合成チェックを満たし、同じ課題で候補の誤割当の見落としが比較元より少ない場合に優位を検討する。",
+  "guardrails": ["同じ条件数、参加者数と完了条件を用いる。", "匿名の記号だけを割当表に含める。"],
+  "required_test_ids": ["williams-4", "williams-5", "williams-6", "participant-csv", "matched-workflow"],
+  "required_test_kinds": {
+    "williams-4": "synthetic",
+    "williams-5": "synthetic",
+    "williams-6": "synthetic",
+    "participant-csv": "synthetic",
+    "matched-workflow": "observed"
+  },
+  "proposed_decision": "hold"
+}

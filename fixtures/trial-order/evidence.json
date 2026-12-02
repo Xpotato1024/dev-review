@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "trial-order",
+  "revision": 1,
+  "plan_sha256": "a1afd134f387fcd653baceebff146228d61a20937e5a4468b49d0fee02ec7551",
+  "submitted_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+  "results": [
+    {
+      "trial_id": "four-conditions",
+      "attempt": 1,
+      "test_id": "williams-4",
+      "observed_at": "2026-12-01T01:01:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777711111111",
+      "source": "設計資料の Williams 型4条件の合成チェック。数字の参照値のみ。"
+    },
+    {
+      "trial_id": "five-conditions",
+      "attempt": 1,
+      "test_id": "williams-5",
+      "observed_at": "2026-12-01T01:02:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777722222222",
+      "source": "設計資料の Williams 型5条件の合成チェック。数字の参照値のみ。"
+    },
+    {
+      "trial_id": "six-conditions",
+      "attempt": 1,
+      "test_id": "williams-6",
+      "observed_at": "2026-12-01T01:03:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777733333333",
+      "source": "設計資料の Williams 型6条件の合成チェック。数字の参照値のみ。"
+    },
+    {
+      "trial_id": "anonymous-csv",
+      "attempt": 1,
+      "test_id": "participant-csv",
+      "observed_at": "2026-12-01T01:04:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777744444444",
+      "source": "設計資料の匿名参加者別 CSV の合成チェック。数字の参照値のみ。"
+    },
+    {
+      "trial_id": "workflow-comparison",
+      "attempt": 1,
+      "test_id": "matched-workflow",
+      "observed_at": "2026-12-01T01:05:00Z",
+      "kind": "synthetic",
+      "status": "unverified",
+      "tested_sha": "5f0d025e8bc5d24a3dc63b26f57c9f64cc35baa4",
+      "artifact_sha256": "1111111122222222333333334444444455555555666666667777777755555555",
+      "source": "未実施を表す合成票。数字は参照形式の例で、人対象の試験資料はない。"
+    }
+  ],
+  "observed_summary": "Williams 型4・5・6条件と参加者別 CSV の合成チェックは通過。CitationEasy にも同種の出力がある。",
+  "unverified_summary": "同じ誤割当を含む課題での使いやすさ、ミスの減少、需要は未確認。単独展開は保留。",
+  "next_action": "実験計画担当が同一シナリオを両手段に用意できる時点で、偏り表示による見落としの差を比較する。",
+  "storage": { "status": "not_saved", "remote_sha": null },
+  "preview": { "status": "not_published" },
+  "production": { "status": "not_deployed" }
+}
