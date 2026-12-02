@@ -12,17 +12,19 @@ function reject(code, path, details) {
   throw new InputError(code, path, details);
 }
 
-function readJson(name, path) {
+function readLocalBytes(name, path) {
   const spelling = name.replaceAll('\\', '/');
   if (spelling.startsWith('//') || /^[a-z][a-z0-9+.-]*:\/\//i.test(spelling)) reject('LOCAL_FILE_REQUIRED', path);
-  let bytes;
   try {
     if (!statSync(name).isFile()) reject('LOCAL_FILE_REQUIRED', path);
-    bytes = readFileSync(name);
+    return readFileSync(name);
   } catch (error) {
     if (error instanceof InputError) throw error;
     reject('READ_ERROR', path);
   }
+}
+
+function parseJson(bytes, path) {
   let text;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -36,7 +38,12 @@ function readJson(name, path) {
     reject('INVALID_JSON', path);
   }
   checkObjectKeys(text, path);
-  return { data, bytes };
+  return data;
+}
+
+function readJson(name, path) {
+  const bytes = readLocalBytes(name, path);
+  return { data: parseJson(bytes, path), bytes };
 }
 
 function checkObjectKeys(text, path) {
@@ -298,10 +305,30 @@ function main([command, ...paths]) {
   return JSON.stringify({ status, ...snapshot, submitted_sha: evidence.submitted_sha, proposed_decision: plan.proposed_decision }) + '\n';
 }
 
-try {
-  process.stdout.write(main(process.argv.slice(2)));
-} catch (error) {
-  const report = error instanceof InputError ? error.report : { code: 'INTERNAL_ERROR', path: 'cli' };
-  process.stderr.write(JSON.stringify(report) + '\n');
-  process.exitCode = report.code === 'HOLD' ? 1 : 2;
+export {
+  InputError, reject, fields, line, identifier, positive, oneOf, hash, utc,
+  validatePlan, validateEvidence, assess, parseJson, readLocalBytes,
+};
+
+function isEntryPoint() {
+  if (typeof import.meta.main === 'boolean') return import.meta.main;
+  // Earlier Node 22 versions resolve the module's symlinks but keep the launch spelling in argv.
+  const entry = process.argv[1];
+  if (entry === import.meta.filename) return true;
+  if (!entry || !/^(?:[a-z]:[\\/]|\/(?!\/))/i.test(entry)) return false;
+  const options = { bigint: true, throwIfNoEntry: false };
+  const launched = statSync(entry, options);
+  if (!launched?.isFile() || launched.ino === 0n) return false;
+  const moduleFile = statSync(import.meta.filename, options);
+  return moduleFile && launched.dev === moduleFile.dev && launched.ino === moduleFile.ino;
+}
+
+if (isEntryPoint()) {
+  try {
+    process.stdout.write(main(process.argv.slice(2)));
+  } catch (error) {
+    const report = error instanceof InputError ? error.report : { code: 'INTERNAL_ERROR', path: 'cli' };
+    process.stderr.write(JSON.stringify(report) + '\n');
+    process.exitCode = report.code === 'HOLD' ? 1 : 2;
+  }
 }

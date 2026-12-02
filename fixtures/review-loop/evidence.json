@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "counter",
+  "revision": 1,
+  "plan_sha256": "fbc04573674016e0df8e9fc7c152e5c4c18740f9c0fac785d9a8f5a35c5f60b3",
+  "submitted_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "results": [
+    {
+      "trial_id": "normalize-1",
+      "attempt": 1,
+      "test_id": "normalize",
+      "observed_at": "2026-01-01T09:02:00Z",
+      "kind": "synthetic",
+      "status": "pass",
+      "tested_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifact_sha256": "88d5f32121c527e7d72ba466a834a8934f8900b5e8b8322830cc5f3c6700981c",
+      "source": "Synthetic result vector [0,0,3]."
+    }
+  ],
+  "observed_summary": "The synthetic vector matched all three expected outputs.",
+  "unverified_summary": "Other inputs and real executions are outside this fixture.",
+  "next_action": "Compare the frozen inputs with the independent review.",
+  "storage": {
+    "status": "not_saved",
+    "remote_sha": null
+  },
+  "preview": {
+    "status": "not_published"
+  },
+  "production": {
+    "status": "not_deployed"
+  }
+}
