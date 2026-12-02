@@ -2,6 +2,30 @@
 
 Node.js 22 以降で、固定計画と提出証拠をローカルで照合する。
 
+## Moon Sky の保存票を照合する
+
+リポジトリのルートで、同梱のスナップショットが指す候補 SHA を表示する。
+
+```text
+node -p "require('./docs/pilots/moon-sky-pr-1/snapshot.json').candidate_sha"
+```
+
+Moon Sky の Draft PR #1 で記録した `ec4f2162a74aefa601500d2511c7fa316e979053` と一致した場合だけ、次のコマンドで固定済みの証拠票を1回照合する。末尾の `-` は独立レビュー未受領を表す。この手順で製品や実機の再測定は行わない。[候補と測定時の記録](docs/pilots/moon-sky-pr-1/README.md)
+
+```text
+node loop-cli.mjs --diagnostics docs/pilots/moon-sky-pr-1/snapshot.json docs/pilots/moon-sky-pr-1/plan.json docs/pilots/moon-sky-pr-1/evidence.json -
+```
+
+期待する終了値は 1。JSON の `status` は `verify`、`reason` は `incomplete_evidence`。監督者は診断を凍結計画の `success_rule` と照らして、次の作業を割り当てる。[plan.json の合格条件](docs/pilots/moon-sky-pr-1/plan.json)
+
+| JSON の診断 | 次の人間の操作 |
+| --- | --- |
+| `signed-antipode` が `fail` | 製品担当が符号の違った2件を確認する。修正候補の SHA を固定し、11件すべてで期待符号が一致し、真反対では −180° を返すか再測定する。 |
+| `manual-chart-ui` が `missing` | 画面は未測。担当者が対象候補の画面を操作し、権限要求なしに方位と高度の両方を変更できるか記録する。 |
+| `review` が `not_received` | 独立レビューは未着。対象候補の必須証拠が揃ったら、実装者とは別の担当者に渡す。 |
+
+新しい票を初めて受領するときは、証拠と独立レビューのピンがともに `null` の雛形を使う。[初回の証拠を受け取る](#初回の証拠を受け取る)
+
 ## 一連のレビューを試す
 
 リポジトリのルートで次の1行を実行する。同梱の架空のカウンターを使い、保存ログの再生、レビュー判定、再凍結の順に既存の判定器を呼ぶ。各段階の結果と候補を日本語で表示する。
@@ -71,11 +95,7 @@ Codex の終了通知を受けても完了にはしない。監督者が固定�
 
 外側の CLI は引数、読取り、入力契約のエラーも標準出力に JSON で返す。この場合は `blocked`、提案なし、終了値 2 となる。
 
-何を再確認するか知りたいときは、先頭に `--diagnostics` を付ける。次の保存票では、1回の呼び出しで `verify / incomplete_evidence` と、その内訳である `signed-antipode` の失敗（`fail`）、`manual-chart-ui` の未提出（`missing`）を取得できる。
-
-```text
-node loop-cli.mjs --diagnostics docs/pilots/moon-sky-pr-1/snapshot.json docs/pilots/moon-sky-pr-1/plan.json docs/pilots/moon-sky-pr-1/evidence.json -
-```
+試験ごとの保留理由を知るには、先頭に `--diagnostics` を付ける。[Moon Sky の保存票を照合する](#moon-sky-の保存票を照合する)
 
 `diagnostics.review` は独立レビューの受領状況を表す。PR #7 の保存票では `issues: []`、`review: "not_received"` となり、次の提案は独立レビューの取得になる。診断表示ではスナップショットの全体停止を確認した時点で、残りのファイルを開かず終了する。全体停止・権限拒否・入力拒否では `diagnostics: null` を返す。読み取り順と終了値は [ADR 0006](docs/adr/0006-actionable-diagnostics.md) に記載する。
 
