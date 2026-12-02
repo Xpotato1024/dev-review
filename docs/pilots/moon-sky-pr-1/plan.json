@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "moon-sky-pr1-shadow",
+  "revision": 1,
+  "state": "frozen",
+  "kind": "regression",
+  "owner": "shadow-collector",
+  "frozen_at": "2026-12-02T16:33:46Z",
+  "audience": "月の方角合わせの試作を審査する担当者。",
+  "job": "Draft PR #1 の方位差と第1段階の合格条件を読み取り専用で照合する。",
+  "workaround": "製品の既存幾何試験を実行し、別入力の方向差を独立な整数演算と比較する。",
+  "hypothesis": "北基準で右を正とする方向差は反対方向の両側・複数周回でも仕様どおりの符号を返す。",
+  "counterevidence": "符号違い、必須試験の失敗・欠測、人の独立レビュー未着を別々に報告する。円周上の誤差と案内の左右を分ける。",
+  "baseline": {
+    "label": "公開 PR の base（比較計測なし）",
+    "ref": "48a1d548db50ade892965df0ba49a0353e519092"
+  },
+  "candidate": {
+    "label": "xpotato-site/xpotato-moon-sky Draft PR #1",
+    "sha": "ec4f2162a74aefa601500d2511c7fa316e979053"
+  },
+  "fixture": {
+    "id": "signed-azimuth-cases",
+    "sha256": "65fd5106da4c3c3b7b888999d8a7d748dd5526b7b7e78e27723602bb52af6a6a"
+  },
+  "environment": "Windows x64、Node v22.17.0、候補 tree ebbad889d86d8ba792d2bcf4e60b42372eba4283。製品への書込み・依存導入・通信・センサー取得は行わない。",
+  "steps": [
+    "取得前後に製品の HEAD・tree・clean 状態を照合する。",
+    "既存の experiment の geometry.test.cjs を無変更で実行し、TAP 集計で5件を照合する。",
+    "cases.json の11組で製品の signedAzimuthDelta を呼ぶ。1 tick=2^-45度の BigInt で to−from に360度の −5〜5 整数倍を足し、[-180°,180°) に入る唯一の値を参照にする。",
+    "製品ルートの既存 Node 試験も標準経路で試す。パッケージが解決できなければ、同梱ブラウザー版を使う補足実行を元の成績と区別する。HTTP を使うブラウザー試験は対象外。",
+    "第1段階の権限要求なしの手動操作は画面での観測を必須とし、今回は未提出にする。証拠票に観測のない行やレビュー票を作らない。"
+  ],
+  "primary_metric": {
+    "id": "signed-direction-mismatches",
+    "unit": "符号・範囲または許容差を外れた入力組数"
+  },
+  "success_rule": "geometry-suite は終了0で5件全件合格、欠測・スキップなし。signed-antipode は全組が有限で [-180,180) 内、期待符号一致（0は0）、正反対は厳密に-180、他は符号付き誤差1e-12度以下。manual-chart-ui は権限を求めず方位と高度を変更できることの画面観測が必要。",
+  "guardrails": [
+    "カメラ・磁気・GPS・スマホ実機の精度、JPLとの照合、後段の重畳条件を今回の合格に含めない。",
+    "補足の製品ルート試験、ハーネス自身の試験、合成数値入力を画面や実機の証拠に流用しない。レビュー未着は null。"
+  ],
+  "required_test_ids": [
+    "geometry-suite",
+    "signed-antipode",
+    "manual-chart-ui"
+  ],
+  "required_test_kinds": {
+    "geometry-suite": "observed",
+    "signed-antipode": "observed",
+    "manual-chart-ui": "observed"
+  },
+  "proposed_decision": "hold"
+}

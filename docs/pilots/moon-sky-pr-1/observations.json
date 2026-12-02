@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "repo": "xpotato-site/xpotato-moon-sky",
+  "pr": 1,
+  "tested_sha": "ec4f2162a74aefa601500d2511c7fa316e979053",
+  "tested_tree": "ebbad889d86d8ba792d2bcf4e60b42372eba4283",
+  "base_sha": "48a1d548db50ade892965df0ba49a0353e519092",
+  "plan_sha256": "532074d264a348a1879c2e815ec7b1b0e0bd79c6e84d53ea0b001bbf33d42219",
+  "cases_sha256": "65fd5106da4c3c3b7b888999d8a7d748dd5526b7b7e78e27723602bb52af6a6a",
+  "oracle_sha256": "9a5e38111c80b96cf04d04225cd912d4e163ba01ef1c38dfa0d90751bbe9fd31",
+  "attempt": 1,
+  "started_at": "2026-12-02T16:34:40Z",
+  "finished_at": "2026-12-02T16:34:40Z",
+  "node": "v22.17.0",
+  "platform": "win32",
+  "arch": "x64",
+  "observations": {
+    "geometry-suite": {
+      "exit_code": 0,
+      "elapsed_ms": 89,
+      "observed_at": "2026-12-02T16:34:40Z",
+      "stdout_sha256": "499915357bf68c60246cbb799ad41a41d171dcb1f6eef49ec67ed03b95d9508f",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "signed-antipode": {
+      "exit_code": 0,
+      "elapsed_ms": 74,
+      "observed_at": "2026-12-02T16:34:40Z",
+      "stdout_sha256": "4f47dba871fbda362e3a1e19f435b9ca58ab0ef9a3cf7a14f26a6d53e9231539",
+      "checked": 11,
+      "disagreements": 2,
+      "rows": [
+        {
+          "id": "before-opposite",
+          "from": 37.5,
+          "to": 217.25,
+          "expected": 179.75,
+          "actual": 179.75,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "at-opposite",
+          "from": 37.5,
+          "to": 217.5,
+          "expected": -180,
+          "actual": -180,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "after-opposite",
+          "from": 37.5,
+          "to": 217.75,
+          "expected": -179.75,
+          "actual": -179.75,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "reverse-opposite",
+          "from": 217.5,
+          "to": 37.5,
+          "expected": -180,
+          "actual": -180,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "turns-before",
+          "from": -322.5,
+          "to": 937.25,
+          "expected": 179.75,
+          "actual": 179.75,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "turns-after",
+          "from": 397.5,
+          "to": -502.25,
+          "expected": -179.75,
+          "actual": -179.75,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "same-bearing",
+          "from": 397.5,
+          "to": -322.5,
+          "expected": 0,
+          "actual": 0,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "ulp-below",
+          "from": 0,
+          "to": 179.99999999999997,
+          "expected": 179.99999999999997,
+          "actual": -180,
+          "pass": false,
+          "circular_error_deg": 2.842170943040401e-14
+        },
+        {
+          "id": "ulp-above",
+          "from": 0,
+          "to": 180.00000000000003,
+          "expected": -179.99999999999997,
+          "actual": -180,
+          "pass": true,
+          "circular_error_deg": 2.842170943040401e-14
+        },
+        {
+          "id": "reverse-ulp-below",
+          "from": 179.99999999999997,
+          "to": 0,
+          "expected": -179.99999999999997,
+          "actual": -179.99999999999997,
+          "pass": true,
+          "circular_error_deg": 0
+        },
+        {
+          "id": "reverse-ulp-above",
+          "from": 180.00000000000003,
+          "to": 0,
+          "expected": 179.99999999999997,
+          "actual": -180,
+          "pass": false,
+          "circular_error_deg": 2.842170943040401e-14
+        }
+      ]
+    }
+  },
+  "supplemental": {
+    "main_node": {
+      "exit_code": 1,
+      "elapsed_ms": 88,
+      "observed_at": "2026-12-02T16:34:40Z",
+      "stdout_sha256": "8389beee7f10b785cda98a36f748833b50f198e6fff64096b069f743df98e3f4",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "diagnostic": "astronomy-engine-unresolved"
+    },
+    "vendored_node": {
+      "exit_code": 0,
+      "elapsed_ms": 123,
+      "observed_at": "2026-12-02T16:34:40Z",
+      "stdout_sha256": "4d9b6cc9b2f9f85bda9972857d0bdb9f57b094bb7dc42d6bfebb6943e92f34ff",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  }
+}
