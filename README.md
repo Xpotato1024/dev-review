@@ -67,3 +67,13 @@ node replay-cli.mjs fixtures/codex-exit/envelope.json fixtures/codex-exit/events
 同梱例では架空の試行が `turn.completed` で終わり、監督者の観測した終了コードは 0。出力には終了証跡 `exit_evidence` が入り、試験証拠は未受領なので外側ループの `decision.status` は `verify`、再生 CLI の終了値は 1 となる。終了値 0 は `review_ready`、2 は入力拒否。拒否時は終了証跡も提案も返さない。
 
 全体の回帰は `node --test tests/*.test.mjs` と `node tests/independent.mjs .` で実行できる。対応するログ形式と信頼の前提は [終了再生の ADR](docs/adr/0002-codex-exit-replay.md) に記載する。
+
+### タグを指定して再生する
+
+監督者が `rust-v0.173.0` のイベント契約を選ぶときは、実行記録に `"schema_version": 2` と `"profile": "rust-v0.173.0"` を指定する。版1は従来の合成仕様専用。ログの内容による版の自動選択は行わない。
+
+```text
+node replay-cli.mjs fixtures/codex-release/envelope.json fixtures/codex-release/events.jsonl fixtures/codex-exit/snapshot.json fixtures/review-loop/plan.json - -
+```
+
+この合成例は開始イベントを伴わない `file_change` と5項目の `usage` を含む。期待値は終了証跡あり、`verify / incomplete_evidence`、CLI 終了値1。実バイナリとの照合は未実施。受理する型と順序は [タグ別プロファイルの ADR](docs/adr/0003-codex-release-schema.md) に記載する。

@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "source": "codex-exec-json",
+  "profile": "rust-v0.173.0",
+  "repo": "example/counter",
+  "job_id": "counter",
+  "candidate_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "plan_revision": 1,
+  "plan_sha256": "fbc04573674016e0df8e9fc7c152e5c4c18740f9c0fac785d9a8f5a35c5f60b3",
+  "attempt": 1,
+  "thread_id": "00000000-0000-4000-8000-000000000001",
+  "expected_exit_code": 0,
+  "process": {"exit_code": 0, "signal": null},
+  "snapshot_sha256": "be8b94b1ff9dee8edd51ab2e79ecc85ef9908f011f54e6b5bb3b8f8350979cf6",
+  "log_sha256": "9f2436eca827ba6bec7d199f39463b46c0ef8caada6761526d2a6da8b13a3555"
+}

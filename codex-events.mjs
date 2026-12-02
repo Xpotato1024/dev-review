@@ -1,18 +1,12 @@
-import { identifier, parseJson, reject } from './cli.mjs';
+import { identifier, objectShape, parseJson, reject } from './cli.mjs';
+import { validateReleaseItem } from './release-items.mjs';
 
+export const releaseProfile = 'rust-v0.173.0';
 export const maxLogBytes = 1024 * 1024;
 const maxLineBytes = 64 * 1024;
 const maxEvents = 4096;
 
-function objectShape(value, keys, path) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value) ||
-      Object.keys(value).length !== keys.length || !keys.every(key => Object.hasOwn(value, key))) {
-    // Keys, values and parser exception messages may contain private log data.
-    reject('EVENT_SHAPE', path);
-  }
-}
-
-function* events(bytes) {
+function* events(bytes, tagged) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0) reject('EMPTY_OR_INVALID_LOG', 'events');
   if (bytes.length > maxLogBytes) reject('LOG_TOO_LARGE', 'events');
   if (bytes.at(-1) !== 10) reject('UNTERMINATED_LINE', 'events');
@@ -27,12 +21,12 @@ function* events(bytes) {
     if (row.includes(13) || (row[0] === 0xef && row[1] === 0xbb && row[2] === 0xbf)) {
       reject('INVALID_LINE_FRAMING', path);
     }
-    yield { row: parseJson(row, path, { exactIntegers: true }), path };
+    yield { row: parseJson(row, path, { exactIntegers: true, unicodeScalars: tagged }), path };
     start = lf + 1;
   }
 }
 
-function validateItem(row, path, active, completed) {
+function validateSyntheticItem(row, path, active, completed) {
   objectShape(row, ['type', 'item'], path);
   const item = row.item;
   let content;
@@ -75,12 +69,17 @@ function validateItem(row, path, active, completed) {
 }
 
 // A complete, single-turn transcript. Item contents never become commands or diagnostics.
-export function terminalEvent(bytes, expectedThread) {
+export function terminalEvent(bytes, expectedThread, profile = 'synthetic-v1') {
   identifier(expectedThread, 'expected_thread');
+  const tagged = profile === releaseProfile;
+  if (!tagged && profile !== 'synthetic-v1') reject('UNSUPPORTED_EVENT_PROFILE', 'events');
+  const validateItem = tagged ? validateReleaseItem : validateSyntheticItem;
+  const usageKeys = ['input_tokens', 'cached_input_tokens', 'output_tokens'];
+  if (tagged) usageKeys.push('cache_write_input_tokens', 'reasoning_output_tokens');
   let state = 'thread';
   const active = new Map();
   const completed = new Set();
-  for (const { row, path } of events(bytes)) {
+  for (const { row, path } of events(bytes, tagged)) {
     if (state === 'thread') {
       objectShape(row, ['type', 'thread_id'], path);
       if (row.type !== 'thread.started') reject('EXPECTED_THREAD_START', path);
@@ -98,7 +97,7 @@ export function terminalEvent(bytes, expectedThread) {
       if (active.size) reject('UNFINISHED_ITEM', path);
       if (row.type === 'turn.completed') {
         objectShape(row, ['type', 'usage'], path);
-        objectShape(row.usage, ['input_tokens', 'cached_input_tokens', 'output_tokens'], path);
+        objectShape(row.usage, usageKeys, path);
         if (!Object.values(row.usage).every(n => Number.isSafeInteger(n) && n >= 0) ||
             row.usage.cached_input_tokens > row.usage.input_tokens) reject('INVALID_USAGE', path);
       } else {

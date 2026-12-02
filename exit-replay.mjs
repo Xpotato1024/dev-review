@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   fields, hash, identifier, InputError, parseJson, positive, reject,
 } from './cli.mjs';
-import { maxLogBytes, terminalEvent } from './codex-events.mjs';
+import { maxLogBytes, releaseProfile, terminalEvent } from './codex-events.mjs';
 import { decide } from './review-loop.mjs';
 
 export const byteLimits = Object.freeze({
@@ -19,8 +19,10 @@ function checkSize(bytes, role) {
 
 function parseEnvelope(bytes) {
   const run = parseJson(bytes, 'envelope', { exactIntegers: true });
-  fields(run, 'envelope', 'schema_version source repo job_id candidate_sha plan_revision plan_sha256 attempt thread_id expected_exit_code process snapshot_sha256 log_sha256');
-  if (run.schema_version !== 1 || run.source !== 'codex-exec-json') reject('UNSUPPORTED_RUN_FORMAT', 'envelope');
+  if (![1, 2].includes(run?.schema_version) || run.source !== 'codex-exec-json') reject('UNSUPPORTED_RUN_FORMAT', 'envelope');
+  const common = 'schema_version source repo job_id candidate_sha plan_revision plan_sha256 attempt thread_id expected_exit_code process snapshot_sha256 log_sha256';
+  fields(run, 'envelope', run.schema_version === 1 ? common : common + ' profile');
+  if (run.schema_version === 2 && run.profile !== releaseProfile) reject('UNSUPPORTED_EVENT_PROFILE', 'envelope.profile');
   identifier(run.job_id, 'envelope.job_id');
   if (typeof run.thread_id !== 'string' ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(run.thread_id)) reject('INVALID_THREAD_ID', 'envelope.thread_id');
@@ -61,12 +63,13 @@ function replayInputs(envelopeBytes, logBytes, snapshotBytes, planBytes, evidenc
   const snapshot = parseJson(snapshotBytes, 'snapshot');
   const plan = parseJson(planBytes, 'plan');
   matchTarget(run, snapshot, plan);
-  const terminal = terminalEvent(logBytes, run.thread_id);
+  const terminal = terminalEvent(logBytes, run.thread_id, run.schema_version === 1 ? 'synthetic-v1' : run.profile);
   const exitCode = run.process.exit_code;
   if ((terminal === 'turn.completed') !== (exitCode === 0)) reject('TERMINAL_EXIT_MISMATCH', 'envelope.process');
 
   // A later review can change the snapshot without changing the identity of the captured run.
-  const id = digest(JSON.stringify([1, run.source, run.repo, run.job_id, run.candidate_sha,
+  const format = run.schema_version === 1 ? [1, run.source] : [2, run.source, run.profile];
+  const id = digest(JSON.stringify([...format, run.repo, run.job_id, run.candidate_sha,
     run.plan_sha256, run.plan_revision, run.attempt, run.thread_id, run.log_sha256, terminal, exitCode]));
   const event = { kind: 'codex_exit', id };
   const decision = decide(snapshotBytes, planBytes, evidenceBytes, reviewBytes, { replayedExitId: id });
